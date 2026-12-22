@@ -280,9 +280,22 @@ func (p *Planner) open(theme string) {
 		EnableFileDrop:   true,
 		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
 	})
+	p.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { p.fit() })
 	p.main.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		if files := planner.Describe(event.Context().DroppedFiles()); len(files) > 0 {
 			p.app.Event.Emit("dropped", files)
 		}
 	})
+}
+
+func (p *Planner) fit() {
+	screen := p.app.Screen.GetPrimary()
+	if screen == nil || screen.WorkArea.Width == 0 {
+		return
+	}
+	width, height := min(1180, screen.WorkArea.Width), min(760, screen.WorkArea.Height)
+	if width < 1180 || height < 760 {
+		p.main.SetSize(width, height)
+		p.main.Center()
+	}
 }

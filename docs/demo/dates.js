@@ -1,4 +1,7 @@
-const language = typeof navigator === 'undefined' ? 'en-GB' : navigator.language;
+export function usable(name) {
+  try { return Intl.getCanonicalLocales(name)[0] ?? 'en-GB'; } catch { return 'en-GB'; }
+}
+export const language = usable(globalThis.navigator?.language);
 const pad = n => String(n).padStart(2, '0');
 
 export const toDay = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;

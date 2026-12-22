@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { read, monthDays, addMonths, nameDay, addDays, daysBetween } from '../frontend/dates.js';
+import { usable, read, monthDays, addMonths, nameDay, addDays, daysBetween } from '../frontend/dates.js';
 
 const wednesday = new Date(2026, 11, 23, 10, 0);
 const cases = [
@@ -79,4 +79,10 @@ test('day names and counting', () => {
   assert.equal(nameDay('2026-12-22', '2026-12-23'), 'Yesterday');
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(daysBetween('2026-03-01', '2026-04-01'), 31);
+});
+
+test('a computer without a real language still gets dates', () => {
+  for (const name of ['C', 'c', 'C.UTF-8', 'POSIX', '', undefined]) assert.doesNotThrow(() => new Intl.DateTimeFormat(usable(name)), String(name));
+  assert.equal(usable('C'), 'en-GB');
+  assert.equal(usable('hi-IN'), 'hi-IN');
 });

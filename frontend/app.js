@@ -773,7 +773,7 @@ function settingsPage() {
 }
 
 function backupsPage({ folder, problem: trouble, list }) {
-  const when = new Intl.DateTimeFormat(navigator.language, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = new Intl.DateTimeFormat(dates.language, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const act = work => () => work().then(status => status && backupsPage(status)).catch(problem);
   $('#backups').replaceChildren(

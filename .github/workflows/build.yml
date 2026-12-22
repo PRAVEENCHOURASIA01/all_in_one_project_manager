@@ -60,6 +60,10 @@ jobs:
           $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
           [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
           $image.Save((Join-Path $pwd 'windows.png'))
+          $drawn = 0
+          for ($x = 0; $x -lt $image.Width; $x += 2) { for ($y = 0; $y -lt $image.Height; $y += 2) { $c = $image.GetPixel($x, $y); if ([Math]::Abs($c.R - 184) -lt 20 -and [Math]::Abs($c.G - 57) -lt 35 -and [Math]::Abs($c.B - 23) -lt 40) { $drawn++ } } }
+          Write-Output "Welcome box: $drawn"
+          if ($drawn -lt 500) { throw 'The welcome box did not appear' }
           if ($app.HasExited -or $app.MainWindowTitle -ne 'Upfront') { throw 'The window did not open' }
           Stop-Process -Id $app.Id
           Start-Sleep 2
@@ -97,6 +101,9 @@ jobs:
           import -window root "$1.png"
           xwininfo -root -tree | grep '"Upfront"'
           found=$?
+          drawn=$(convert "$1.png" -alpha off -fuzz 12% -fill black +opaque '#b83917' -fill white -opaque '#b83917' -format '%[fx:int(mean*w*h)]' info:)
+          echo "Welcome box: $drawn"
+          [ "$drawn" -gt 2000 ] || found=1
           kill $app
           cat "$1.log"
           exit $found
