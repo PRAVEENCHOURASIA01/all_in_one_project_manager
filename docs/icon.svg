@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7e54"/><stop offset="1" stop-color="#cb3f1b"/></linearGradient>
+    <filter id="lift" x="-20%" y="-40%" width="140%" height="200%"><feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#6b1c06" flood-opacity=".45"/></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#back)"/>
+  <g fill="#fff">
+    <rect x="252" y="392" width="520" height="392" rx="64" opacity=".3"/>
+    <rect x="316" y="560" width="300" height="34" rx="17" opacity=".7"/>
+    <rect x="316" y="640" width="392" height="34" rx="17" opacity=".5"/>
+  </g>
+  <g filter="url(#lift)">
+    <rect x="180" y="270" width="664" height="196" rx="98" fill="#fff"/>
+  </g>
+  <circle cx="278" cy="368" r="56" fill="#cf4520"/>
+  <path d="m252 370 19 19 35-41" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="368" y="348" width="300" height="40" rx="20" fill="#e9a48e"/>
+  <rect x="700" y="336" width="88" height="64" rx="32" fill="#6243c9"/>
+</svg>

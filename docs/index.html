@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upfront: see your whole day in one place</title>
+<meta name="description" content="A free planner for Mac, Windows and Linux. Your tasks, calendar and notes in one window, with no account and no internet needed.">
+<meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111218" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Upfront: see your whole day in one place">
+<meta property="og:description" content="Your tasks, calendar and notes in one window. Free, no account, works offline.">
+<meta property="og:url" content="https://praveenchourasia01.github.io/all_in_one_project_manager/">
+<meta property="og:image" content="https://praveenchourasia01.github.io/all_in_one_project_manager/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Upfront window with today's tasks, a calendar and notes">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="demo/themes.css">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i></div>
+<svg width="0" height="0" class="symbols" aria-hidden="true">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M7 12h10"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></symbol>
+  <symbol id="day" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.7 12.2 2.3 2.3 4.3-4.8"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M5 3.5 18.5 10l-5.7 2.1-2.3 5.7Z"/></symbol>
+</svg>
+
+<header class="wide head">
+  <a class="brand" href="./"><img src="icon.svg" width="38" height="38" alt="">Upfront</a>
+  <a class="quiet" href="#get">How to get it</a>
+</header>
+
+<main id="main">
+<section class="wide hero">
+  <div class="words">
+    <h1>See your whole day in one place</h1>
+    <p class="lead">Type what you need to do, the way you'd say it. Upfront puts it on the right day, next to your calendar and your notes.</p>
+    <p class="act"><a class="button main" id="main-button" href="#get">Get Upfront</a></p>
+    <p class="fine"><span id="main-needs">Free, with no account. For Mac, Windows and Linux computers.</span></p>
+    <p class="fine" id="others"></p>
+  </div>
+  <div class="scene" id="scene" aria-hidden="true"></div>
+</section>
+
+<section class="wide try" id="try" aria-labelledby="try-title">
+  <div class="line-up">
+    <div>
+      <h2 id="try-title"><span class="for-computers">Try it here</span><span class="for-phones">A quick look around</span></h2>
+      <p class="for-computers">Go ahead, use it. These are the app's own screens with sample tasks in them. Nothing you type here is saved.</p>
+      <p class="for-phones">Watch the app show you around. To use it yourself, open this page on a computer.</p>
+    </div>
+    <button class="button" id="again" type="button">Start over</button>
+  </div>
+  <div class="window" id="window">
+    <div class="bar" aria-hidden="true"><b>Upfront</b><i></i><i></i><i></i></div>
+    <div class="screen" id="screen"><noscript>The demo needs JavaScript.</noscript></div>
+  </div>
+  <p class="caption" id="caption" aria-hidden="true"></p>
+</section>
+
+<section class="wide" aria-labelledby="does-title">
+  <h2 id="does-title">What it does for you</h2>
+  <div class="cards">
+    <article class="card w3 rise">
+      <div class="art type" aria-hidden="true">
+        <div class="field"><svg><use href="#plus"/></svg><span class="typing">Dentist <mark>tomorrow</mark> <mark class="time">9:30am</mark></span></div>
+        <div class="chips"><span class="chip"><svg><use href="#day"/></svg>Tomorrow</span><span class="chip time"><svg><use href="#clock"/></svg>9:30 am</span></div>
+      </div>
+      <h3>Tired of filling in forms?</h3>
+      <p>Write it the way you'd say it. Upfront finds the day and the time in your words.</p>
+    </article>
+    <article class="card w2 rise">
+      <div class="art drag" aria-hidden="true">
+        <div class="days"><div><b>Thu</b></div><div><b>Fri</b></div><div><b>Sat</b></div></div>
+        <span class="tag">Gym</span><svg class="hand"><use href="#hand"/></svg>
+      </div>
+      <h3>Plans changed?</h3>
+      <p>Drag the task to another day. If that was wrong too, click Undo.</p>
+    </article>
+    <article class="card w2 rise">
+      <div class="art files" aria-hidden="true">
+        <i class="paper">PDF</i>
+        <div class="note"><b>Trip to Jaipur</b><i></i><i></i><div class="linked"><svg><use href="#link"/></svg><span>Train tickets.pdf</span></div></div>
+      </div>
+      <h3>Where did I put that file?</h3>
+      <p>Link it to the note it belongs to, and open it from there. The file itself stays where it is.</p>
+    </article>
+    <article class="card w3 rise">
+      <div class="art tabs" aria-hidden="true">
+        <div class="mini-window">
+          <div class="tab-row"><i class="slab"></i><span><svg><use href="#list"/></svg>To do</span><span><svg><use href="#day"/></svg>Calendar</span><span><i class="sheet"></i>Trip</span></div>
+          <div class="pages">
+            <div class="page"><i class="row"></i><i class="row"></i><i class="row short"></i></div>
+            <div class="page month"></div>
+            <div class="page written"><b></b><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <h3>Too many windows open?</h3>
+      <p>Your tasks, calendar and notes are tabs in one window. What's next stays at the top while you write.</p>
+    </article>
+    <article class="card w2 rise">
+      <div class="art fill" id="fill" aria-hidden="true"></div>
+      <h3>Finished something?</h3>
+      <p>Tick it off and the glass fills up. Finish everything for today and it rains little glass tiles.</p>
+    </article>
+    <article class="card w3 rise">
+      <div class="art looks" aria-hidden="true">
+        <div class="look" data-theme="daylight"><b><small>Good morning</small>Asha</b><i></i><i></i><i></i></div>
+        <div class="look" data-theme="meadow"><b><small>Good morning</small>Asha</b><i></i><i></i><i></i></div>
+        <div class="look" data-theme="lagoon"><b><small>Good morning</small>Asha</b><i></i><i></i><i></i></div>
+        <div class="look" data-theme="plum"><b><small>Good morning</small>Asha</b><i></i><i></i><i></i></div>
+      </div>
+      <h3>Want it to feel like yours?</h3>
+      <p>It greets you by name when it opens. Pick one of seven looks, or let it follow your computer from light to dark.</p>
+    </article>
+    <article class="card w5 safe rise">
+      <div>
+        <h3>Made to be safe</h3>
+        <p>The things people ask before they trust an app with their plans, answered.</p>
+        <div class="art kept" aria-hidden="true"><div class="shelf"></div><span>30 days of backups</span></div>
+      </div>
+      <ul>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span><b>Everything stays on your computer.</b> There is no account, nothing is uploaded and nobody tracks you. It works without internet.</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span><b>A backup every day you use it.</b> The last 30 are kept. You can keep copies on a USB drive too.</span></li>
+        <li><svg aria-hidden="true"><use href="#tick"/></svg><span><b>Your files are never moved or changed.</b> A note only remembers where they are.</span></li>
+        <li class="limit"><svg aria-hidden="true"><use href="#minus"/></svg><span><b>What it can't do yet:</b> there is no phone app, and it doesn't share plans between two computers.</span></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section class="wide" id="get" aria-labelledby="get-title">
+  <h2 id="get-title">How to get it</h2>
+  <p class="under">Upfront has no paid certificate, so your computer warns you the first time you open it. These steps show what to click. You can <a href="https://github.com/PRAVEENCHOURASIA01/all_in_one_project_manager">read all of its code</a> first.</p>
+  <div class="systems" id="systems">
+    <article class="card system" data-for="mac">
+      <h3>Mac</h3>
+      <p class="needs">Needs macOS 13 or newer. Works on Apple silicon and Intel.</p>
+      <p><a class="button" data-get="mac" href="https://github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/releases/latest/download/Upfront-Mac.dmg">Download for Mac</a></p>
+      <ol>
+        <li>Open <b>Upfront-Mac.dmg</b> and drag Upfront into Applications.</li>
+        <li>Open Upfront. macOS will block it the first time.</li>
+        <li>Go to <b>System Settings &gt; Privacy &amp; Security</b>, click <b>Open Anyway</b> and enter your password.</li>
+        <li>If Upfront asks to use a folder, click <b>Allow</b>.</li>
+      </ol>
+    </article>
+    <article class="card system" data-for="windows">
+      <h3>Windows</h3>
+      <p class="needs">Needs 64-bit Windows 10 or 11.</p>
+      <p><a class="button" data-get="windows" href="https://github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/releases/latest/download/Upfront-Windows.exe">Download for Windows</a></p>
+      <ol>
+        <li>Run <b>Upfront-Windows.exe</b>.</li>
+        <li>If a blue SmartScreen warning appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
+        <li>Follow the installer. Stay online, in case it needs to add Microsoft WebView2.</li>
+      </ol>
+    </article>
+    <article class="card system" data-for="deb">
+      <h3>Ubuntu and Debian</h3>
+      <p class="needs">Needs Ubuntu 24.04 or Debian 13, or newer, on a 64-bit Intel or AMD computer.</p>
+      <p><a class="button" data-get="deb" href="https://github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/releases/latest/download/Upfront-Linux.deb">Download the .deb</a></p>
+      <ol>
+        <li>Open <b>Upfront-Linux.deb</b> with your software installer.</li>
+        <li>If that doesn't work, open a terminal in the folder with the file and run this line.
+          <div class="copy"><code>sudo apt install ./Upfront-Linux.deb</code><button class="button small" type="button" data-copy="sudo apt install ./Upfront-Linux.deb">Copy</button></div></li>
+      </ol>
+    </article>
+    <article class="card system" data-for="linux">
+      <h3>Other Linux</h3>
+      <p class="needs">Needs a system from 2024 or newer, on a 64-bit Intel or AMD computer.</p>
+      <p><a class="button" data-get="linux" href="https://github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/releases/latest/download/Upfront-Linux.AppImage">Download the .AppImage</a></p>
+      <ol>
+        <li>Right-click <b>Upfront-Linux.AppImage</b> and open <b>Properties</b>.</li>
+        <li>Allow it to run as a program.</li>
+        <li>Double-click it.</li>
+      </ol>
+    </article>
+  </div>
+</section>
+
+<section class="wide end">
+  <h2>Free for everyone</h2>
+  <p>It costs nothing and shows no ads. Type one thing you have to do today, and see how it feels.</p>
+  <p><a class="button main" href="#get">See how to get it</a></p>
+</section>
+</main>
+
+<footer class="wide foot">
+  <span>Upfront. Free to use, copy and change under the MIT licence.</span>
+  <a href="https://github.com/PRAVEENCHOURASIA01/all_in_one_project_manager">Code on GitHub</a>
+</footer>
+
+<dialog id="next" aria-labelledby="next-title">
+  <button class="shut" type="button" aria-label="Close" data-shut><svg aria-hidden="true"><use href="#close"/></svg></button>
+  <h2 id="next-title"></h2>
+  <p id="next-text"></p>
+  <div id="next-steps"></div>
+  <p class="fine">Nothing downloading? <a id="next-again" href="#get">Try the download again</a></p>
+</dialog>
+<div id="said" role="status" class="unseen"></div>
+</body>
+</html>

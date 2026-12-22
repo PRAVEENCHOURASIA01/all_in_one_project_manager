@@ -1,0 +1,134 @@
+name: Build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - run: go vet . ./planner && go test ./planner && node --test tests/*.mjs
+      - run: build/mac.sh
+      - name: Check the dmg
+        run: |
+          hdiutil attach out/Upfront-Mac.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse -readonly
+          test -L "$RUNNER_TEMP/dmg/Applications"
+          codesign --verify --deep --strict "$RUNNER_TEMP/dmg/Upfront.app"
+          lipo "$RUNNER_TEMP/dmg/Upfront.app/Contents/MacOS/Upfront" -verify_arch arm64 x86_64
+          hdiutil detach "$RUNNER_TEMP/dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: out/
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - run: go test ./planner && node --test tests/dates.test.mjs tests/planner.test.mjs
+      - name: Build the installer
+        run: |
+          export PATH="$PATH:/c/Program Files (x86)/NSIS"
+          command -v makensis || choco install nsis -y --no-progress
+          build/windows.sh
+      - name: Install it, open it and remove it
+        shell: pwsh
+        run: |
+          $env:UPFRONT_TEST_FOLDER = Join-Path $env:RUNNER_TEMP upfront
+          $setup = Start-Process out/Upfront-Windows.exe -ArgumentList '/S' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "The installer failed with $($setup.ExitCode)" }
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\Upfront'
+          $app = Start-Process (Join-Path $folder 'Upfront.exe') -PassThru
+          Start-Sleep 15
+          $app.Refresh()
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $image.Save((Join-Path $pwd 'windows.png'))
+          if ($app.HasExited -or $app.MainWindowTitle -ne 'Upfront') { throw 'The window did not open' }
+          Stop-Process -Id $app.Id
+          Start-Sleep 2
+          Start-Process (Join-Path $folder 'Uninstall.exe') -ArgumentList '/S', "_?=$folder" -Wait
+          if (Test-Path (Join-Path $folder 'Upfront.exe')) { throw 'The uninstaller left the app behind' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: picture-windows
+          path: windows.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/
+          if-no-files-found: error
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libfuse2t64 desktop-file-utils file xvfb x11-utils imagemagick dbus-x11
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - run: desktop-file-validate build/linux/upfront.desktop
+      - run: go vet . ./planner && go test ./planner && node --test tests/*.mjs
+      - run: build/linux.sh
+      - name: Install the deb and open both
+        run: |
+          sudo apt-get install -y ./out/Upfront-Linux.deb
+          cat > "$RUNNER_TEMP/open.sh" <<'END'
+          UPFRONT_TEST_FOLDER="$RUNNER_TEMP/$1" "$2" > "$1.log" 2>&1 &
+          app=$!
+          sleep 15
+          import -window root "$1.png"
+          xwininfo -root -tree | grep '"Upfront"'
+          found=$?
+          kill $app
+          cat "$1.log"
+          exit $found
+          END
+          failed=0
+          dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" bash "$RUNNER_TEMP/open.sh" deb /usr/bin/upfront || failed=1
+          dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" bash "$RUNNER_TEMP/open.sh" appimage "$PWD/out/Upfront-Linux.AppImage" || failed=1
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: picture-linux
+          path: "*.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: out/
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [mac, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: test "$GITHUB_REF_NAME" = "v$(cat build/version)"
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+          pattern: "[mwl]*"
+      - run: gh release create "$GITHUB_REF_NAME" out/Upfront-Mac.dmg out/Upfront-Windows.exe out/Upfront-Linux.AppImage out/Upfront-Linux.deb --title "Upfront ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

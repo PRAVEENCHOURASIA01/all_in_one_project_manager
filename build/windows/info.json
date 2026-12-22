@@ -1,0 +1,13 @@
+{
+  "fixed": { "file_version": "VERSION", "product_version": "VERSION" },
+  "info": {
+    "0409": {
+      "FileVersion": "VERSION",
+      "ProductVersion": "VERSION",
+      "CompanyName": "PRAVEENCHOURASIA01",
+      "FileDescription": "Upfront",
+      "LegalCopyright": "Free and open source",
+      "ProductName": "Upfront"
+    }
+  }
+}

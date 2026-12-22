@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Upfront
+Comment=Your tasks, calendar and notes in one place
+Exec=upfront
+Icon=upfront
+Terminal=false
+Categories=Office;Calendar;ProjectManagement;
+StartupWMClass=upfront
