@@ -3,7 +3,7 @@ export const $ = (what, area = document) => area.querySelector(what);
 export function make(tag, props = {}, ...inside) {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(props)) {
-    if (value === undefined || value === false) continue;
+    if (value === undefined || value === false && name !== 'spellcheck' && name !== 'draggable') continue;
     if (name.startsWith('on')) element.addEventListener(name.slice(2), value);
     else if (name === 'class') element.className = value;
     else if (name in element && !name.startsWith('aria')) element[name] = value;
@@ -22,6 +22,12 @@ export function icon(name) {
   return svg;
 }
 
+export function shape(tag, props = {}, ...inside) {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(props)) if (value !== undefined && value !== false) element.setAttribute(name, value);
+  element.append(...inside.filter(Boolean));
+  return element;
+}
 export const round = (name, label, click) => make('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: click }, icon(name));
 
 export function fill(list, records, key, create, update) {

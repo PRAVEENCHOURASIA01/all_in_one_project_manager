@@ -10,11 +10,17 @@
   const start = new URLSearchParams(location.search), hour = new Date().getHours(), root = document.documentElement.dataset;
   root.theme = start.get('theme') || 'daylight';
   root.system = start.get('system') || '';
+  (start.get('shades') || '').split(',').filter(shade => /^#[0-9a-f]{6}$/i.test(shade)).forEach((shade, n, all) => {
+    if (!n) document.documentElement.style.setProperty('--bg', shade);
+    for (let at = n; at < 4; at += all.length) document.documentElement.style.setProperty(`--s${at + 1}`, shade);
+  });
   root.hour = hour < 5 ? 'night' : hour < 11 ? 'morning' : hour < 17 ? 'day' : hour < 21 ? 'evening' : 'night';
 }
 </script>
 <link rel="stylesheet" href="themes.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="notes.css">
+<link rel="stylesheet" href="more.css">
 </head>
 <body class="arriving">
 <div id="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -41,6 +47,51 @@
   <symbol id="shrink" viewBox="0 0 24 24"><path d="M19 10h-5V5M5 14h5v5M14 10l5.5-5.5M10 14l-5.5 5.5"/></symbol>
   <symbol id="moon" viewBox="0 0 24 24"><path d="M19 14.2A7.5 7.5 0 0 1 9.8 5a7.5 7.5 0 1 0 9.2 9.2Z"/></symbol>
   <symbol id="steps" viewBox="0 0 24 24"><path d="m4.5 7 1.4 1.4L8.5 5.5M12 7h7.5M4.5 13l1.4 1.4 2.6-2.9M12 13h7.5M6 19h.01M12 19h7.5"/></symbol>
+  <symbol id="text" viewBox="0 0 24 24"><path d="M5 7V5.5h14V7M12 5.5v13M9.5 18.5h5"/></symbol>
+  <symbol id="bullets" viewBox="0 0 24 24"><path d="M10 6.5h9.5M10 12h9.5M10 17.5h9.5"/><path d="M5.2 6.5h.01M5.2 12h.01M5.2 17.5h.01" stroke-width="3.4"/></symbol>
+  <symbol id="numbers" viewBox="0 0 24 24"><path d="M11 6.5h8.5M11 12h8.5M11 17.5h8.5M4.6 5.4 6 4.6v4.6M4.6 15.2c.5-.9 2.4-.9 2.4.4 0 1.1-2.4 1.6-2.4 3.4H7"/></symbol>
+  <symbol id="quote" viewBox="0 0 24 24"><path d="M9.5 7.5c-3 .8-4.5 2.8-4.5 6V17h5v-5H7M19 7.5c-3 .8-4.5 2.8-4.5 6V17h5v-5h-3"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5.5l-3 13"/></symbol>
+  <symbol id="table" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M4 14.5h16M10 10v9"/></symbol>
+  <symbol id="photo" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="m4.5 16.5 4.5-4.6 3.6 3.6 2.4-2.3 4.5 4M15.4 9h.01" /></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="m5 19 .9-3.9L16.2 4.8a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8.9 18.1ZM14.3 6.7l3 3"/></symbol>
+  <symbol id="sum" viewBox="0 0 24 24"><path d="M17.5 8V5.5H6.5l6 6.5-6 6.5h11V16"/></symbol>
+  <symbol id="rule" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M7 6.5h10M7 17.5h10" opacity=".45"/></symbol>
+  <symbol id="template" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="2.5"/><path d="M4.5 9.5h15M10 9.5v10"/></symbol>
+  <symbol id="print" viewBox="0 0 24 24"><path d="M7.5 9V4.5h9V9M7.5 16.5h-1a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v3.5a2 2 0 0 1-2 2h-1"/><path d="M7.5 13.5h9v6h-9Z"/></symbol>
+  <symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.4 2.2 3.4 4.9 3.4 8S14.4 17.8 12 20c-2.4-2.2-3.4-4.9-3.400-8S9.6 6.2 12 4Z"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+  <symbol id="grip" viewBox="0 0 24 24"><path d="M9 6.5h.01M9 12h.01M9 17.5h.01M15 6.5h.01M15 12h.01M15 17.5h.01" stroke-width="3"/></symbol>
+  <symbol id="marker" viewBox="0 0 24 24"><path d="m9 14.5-2.5-2.5 8-7.5 4 4-7.5 8L8.5 14M7.2 12.7 5.5 17h4l1.4-1.1M5 20h14"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.2"/></symbol>
+  <symbol id="page" viewBox="0 0 24 24"><path d="M13.500 4H7.500A1.500 1.500 0 0 0 6 5.500v13A1.500 1.500 0 0 0 7.500 20h9a1.500 1.500 0 0 0 1.500-1.500v-10ZM13.500 4v4.500H18M9 12.500h6M9 15.500h4"/></symbol>
+  <symbol id="rows" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" stroke-width="2.4"/></symbol>
+  <symbol id="lanes" viewBox="0 0 24 24"><path d="M6 5v13M12 5v8M18 5v10.500" stroke-width="3.800"/></symbol>
+  <symbol id="cards" viewBox="0 0 24 24"><rect x="4" y="8" width="12.500" height="11.500" rx="2"/><path d="M8 5.500A1.500 1.500 0 0 1 9.500 4h9A1.500 1.500 0 0 1 20 5.500v8.500a1.500 1.500 0 0 1-1 1.400M7.500 12.500h5.500"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M4.500 9h13.500M14.500 5.500 18 9l-3.500 3.500M19.500 15.500H6M9.500 12 6 15.500 9.500 19"/></symbol>
+  <symbol id="again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.300-5.200M5 4.500V8.500h4"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M6.5 4H18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6.5A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.5 4ZM8.5 4v16M11.5 8.5h4"/></symbol>
+  <symbol id="tag" viewBox="0 0 24 24"><path d="M12.6 4.5H5.5a1 1 0 0 0-1 1v7.1a1.5 1.5 0 0 0 .4 1l6.6 6.6a1.5 1.5 0 0 0 2.1 0l6.6-6.6a1.5 1.5 0 0 0 0-2.1l-6.6-6.6a1.5 1.5 0 0 0-1-.4ZM8.6 8.6h.01" /></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M6.5 20.5v-16M6.5 5.2c4-2.2 7 2 11.5 0v8.3c-4.500 2-7.500-2.200-11.500 0"/></symbol>
+  <symbol id="rub" viewBox="0 0 24 24"><path d="M8.500 19.500 4.300 15.300a1.800 1.800 0 0 1 0-2.500l8.200-8.300a1.800 1.800 0 0 1 2.500 0l4.700 4.700a1.800 1.800 0 0 1 0 2.500l-7.700 7.800zM8 9.500l7 7M8.500 19.500H20"/></symbol>
+  <symbol id="stroke" viewBox="0 0 24 24"><path d="M5 19 19 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 18.500 5.500M10 5h9v9"/></symbol>
+  <symbol id="square" viewBox="0 0 24 24"><rect x="4" y="5.500" width="16" height="13" rx="2"/></symbol>
+  <symbol id="oval" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+  <symbol id="pick" viewBox="0 0 24 24"><path d="M12 3.500v17M3.500 12h17M9.500 6 12 3.500 14.500 6M9.500 18l2.500 2.500 2.500-2.500M6 9.500 3.500 12 6 14.500M18 9.500l2.500 2.500-2.500 2.500"/></symbol>
+  <symbol id="slides" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="11.500" rx="2"/><path d="M12 16v3.500M8 20h8M10.500 7.800v5l4-2.500z"/></symbol>
+  <symbol id="voice" viewBox="0 0 24 24"><path d="M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.500 7.500 0 0 1 0 10.400"/></symbol>
+  <symbol id="beside" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.200"/><path d="M13.500 5v14M16 9h2M16 12h2"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><rect x="4" y="4.500" width="6" height="6" rx="1.800"/><rect x="14.500" y="6.500" width="5" height="5" rx="1.600"/><rect x="8.500" y="15" width="5.500" height="5.500" rx="1.700"/><path d="M10 8h4.500M8.200 10.500l1.900 4.500M15.800 11.500 13 15"/></symbol>
+  <symbol id="mind" viewBox="0 0 24 24"><rect x="3.500" y="9.500" width="6" height="5" rx="1.600"/><path d="M9.500 12h2.500M12 12c2.500 0 1.500-6 4-6h4M12 12h8M12 12c2.500 0 1.500 6 4 6h4"/></symbol>
+  <symbol id="frame" viewBox="0 0 24 24"><path d="M8 4.500H6A1.500 1.500 0 0 0 4.500 6v2M16 4.500h2A1.500 1.500 0 0 1 19.500 6v2M8 19.500H6A1.500 1.500 0 0 1 4.500 18v-2M16 19.500h2a1.500 1.500 0 0 0 1.500-1.500v-2M12 4.500h.01M12 19.500h.01M4.500 12h.01M19.500 12h.01"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M8.500 5 4.500 9l4 4M5 9h9a5 5 0 0 1 0 10h-3.500"/></symbol>
+  <symbol id="forth" viewBox="0 0 24 24"><path d="m15.500 5 4 4-4 4M19 9h-9a5 5 0 0 0 0 10h3.500"/></symbol>
+  <symbol id="less" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="fit" viewBox="0 0 24 24"><rect x="8" y="9" width="8" height="6" rx="1.500"/><path d="M4.500 8.500v-3h3M19.500 8.500v-3h-3M4.500 15.500v3h3M19.500 15.500v3h-3"/></symbol>
+  <symbol id="wall" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><path d="M7 8.500h4v3.500H7ZM13.500 12.500h3.500V16h-3.500ZM11 10.300h2.700v2.200"/></symbol>
   <symbol id="note" viewBox="0 0 24 24"><path d="M6 4.5h8.5L18.5 9v8.5a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2V6A1.5 1.5 0 0 1 6 4.5ZM8.5 12h6.5M8.5 15.5h4"/></symbol>
 </svg>
 
@@ -64,9 +115,16 @@
 </header>
 
 <aside class="glass" aria-label="Notes">
-  <header><h2>Notes</h2><button class="round" id="new-note" type="button" aria-label="New note" title="New note"><svg><use href="#plus"/></svg></button></header>
-  <ul id="notes"></ul>
-  <footer><button class="row" id="open-settings" type="button"><svg><use href="#look"/></svg><span>Look and settings</span></button></footer>
+  <header><h2>Notes</h2><button class="round" id="new-wall" type="button" aria-label="New whiteboard" title="New whiteboard"><svg><use href="#wall"/></svg></button><button class="round" id="new-note" type="button" aria-label="New note" title="New note"><svg><use href="#plus"/></svg></button></header>
+  <button id="today-page" type="button" title="Write about today, next to your tasks"><i class="leaf"></i><b>Page of the day</b><i class="spot" hidden></i></button>
+  <div id="notes"></div>
+  <footer>
+    <div id="doors">
+      <button type="button" id="open-cards" title="Practise the words in your notes"><svg><use href="#cards"/></svg><span>Cards</span><small></small></button>
+      <button type="button" id="open-map" title="See how your notes connect"><svg><use href="#map"/></svg><span>Map</span></button>
+      <button type="button" id="open-trash" title="Notes you deleted wait here for 30 days"><svg><use href="#bin"/></svg><span>Trash</span></button>
+    </div>
+    <button class="row" id="new-book" type="button"><svg><use href="#book"/></svg><span>New notebook</span></button><button class="row" id="open-settings" type="button"><svg><use href="#look"/></svg><span>Look and settings</span></button></footer>
 </aside>
 
 <main class="glass" data-file-drop-target>
@@ -83,6 +141,7 @@
       <button type="button" class="chip day" id="add-day"></button>
       <button type="button" class="chip time" id="add-time"></button>
       <button type="button" class="chip again" id="add-repeat"></button>
+      <button type="button" class="chip label" id="add-label"></button>
       <button type="button" class="chip number" id="add-number" hidden></button>
       <button type="button" class="plain" id="add-plain">Keep my words as they are</button>
     </div></div>
@@ -91,7 +150,7 @@
 </main>
 
 <section class="rail glass" aria-label="Calendar">
-  <div class="choice" id="rail-way" role="radiogroup" aria-label="Show"><button type="button" role="radio" value="month">Month</button><button type="button" role="radio" value="hours">Hours</button></div>
+  <div class="choice" id="rail-way" role="radiogroup" aria-label="Show"><button type="button" role="radio" value="month">Month</button><button type="button" role="radio" value="hours">Hours</button><button type="button" role="radio" value="note">Note</button></div>
   <div class="scroll">
     <div class="mini">
       <header>
@@ -113,12 +172,16 @@
     <label class="row"><span>Your name<small>Shown in the corner. It stays on this computer.</small></span><input id="your-name" class="line-input" maxlength="24" autocomplete="off" spellcheck="false" placeholder="No name"></label>
     <h2>Look</h2>
     <div class="themes" role="radiogroup" aria-label="Look"></div>
+    <h2>Background</h2>
+    <div id="background"></div>
     <h2>Reminders</h2>
     <div class="row wrap"><span>Remind me about tasks with a time</span><div class="choice" id="remind-when" role="radiogroup" aria-label="Remind me"></div></div>
     <label class="row"><span>Keep reminding me after I close the window<small id="stay-where"></small></span><input type="checkbox" class="switch" id="stay"></label>
     <h2>On this computer</h2>
     <label class="row"><span>Open Upfront when the computer starts<small>So your day is there before you look for it.</small></span><input type="checkbox" class="switch" id="autostart"></label>
     <label class="row" id="quick-row"><span>Add a task from any app<small id="quick-how"></small></span><input type="checkbox" class="switch" id="quick"></label>
+    <h2>Notes</h2>
+    <div id="notes-place"></div>
     <h2>Backups</h2>
     <div id="backups"></div>
   </div>

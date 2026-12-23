@@ -2,9 +2,15 @@ import * as dates from './dates.js';
 import { say } from './repeat.js';
 import { showAmount } from './numbers.js';
 
-export const plainText = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+import { readable } from './marks.js';
+import { plainText } from './plain.js';
 
-export function search(typed, { items, notes, charts, nameOf }, now = dates.today()) {
+export { plainText };
+const told = new WeakMap();
+const wordsOf = note => { if (!told.has(note)) told.set(note, note.kind === 'board' ? wallWords(note.text) : readable(note.text)); return told.get(note); };
+function wallWords(text) { try { return (JSON.parse(text).nodes ?? []).map(node => node.text ?? node.label ?? node.url ?? node.file?.split('/').pop() ?? '').join('\n'); } catch { return ''; } }
+
+export function search(typed, { items, notes, charts, nameOf, books = [] }, now = dates.today()) {
   const words = plainText(typed).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const score = (title, more = '') => {
@@ -20,12 +26,14 @@ export function search(typed, { items, notes, charts, nameOf }, now = dates.toda
     return sum;
   };
   const best = list => list.filter(found => found.score).sort((a, b) => b.score - a.score || a.far - b.far).slice(0, 8);
-  const tasks = items.filter(i => !(i.done && i.next)).map(i => ({ kind: 'task', id: i.id, title: i.text, done: !!i.done, score: score(i.text, i.steps?.map(s => s.text).join(' ')) && score(i.text, i.steps?.map(s => s.text).join(' ')) + (i.done ? 0 : 2), far: Math.abs(dates.daysBetween(now, i.day)),
+  const shelf = new Map(books.map(b => [b.id, b.name])), more = i => [...i.steps?.map(s => s.text) ?? [], ...i.tags?.map(tag => `#${tag}`) ?? [], shelf.get(i.book) ?? ''].join(' ');
+  const tasks = items.filter(i => !(i.done && i.next)).map(i => ({ kind: 'task', id: i.id, title: i.text, done: !!i.done, score: score(i.text, more(i)) && score(i.text, more(i)) + (i.done ? 0 : 2), far: Math.abs(dates.daysBetween(now, i.day)),
     about: [dates.nameDay(i.day, now), i.time && dates.showSpan(i.time, i.length), i.repeat && say(i.repeat)].filter(Boolean).join(', ') }));
-  const pages = notes.map((n, far) => ({ kind: 'note', id: n.id, title: nameOf(n), about: line(n.text, words), score: score(n.title || nameOf(n), n.text), far }));
+  const pages = notes.map((n, far) => ({ kind: 'note', id: n.id, title: nameOf(n), about: line(wordsOf(n), words), score: score(n.title || nameOf(n), `${wordsOf(n)} ${shelf.get(n.book) ?? ''}`), far }));
+  const shelves = books.map((b, far) => ({ kind: 'book', id: b.id, title: b.name, about: 'Notebook', score: score(b.name), far }));
   const files = notes.flatMap((n, far) => n.files.map(f => ({ kind: 'file', id: n.id, path: f.path, title: f.name, about: `In ${nameOf(n)}`, score: score(f.name), far })));
   const numbers = charts.map((c, far) => ({ kind: 'chart', id: c.key, title: c.name, about: `Last: ${showAmount(c.entries.at(-1).amount, c.unit)}`, score: score(c.name, c.entries.map(e => e.about).join(' ')), far }));
-  return [['Tasks', best(tasks)], ['Notes', best(pages)], ['Files', best(files)], ['Charts', best(numbers)]].filter(([, list]) => list.length);
+  return [['Tasks', best(tasks)], ['Notebooks', best(shelves)], ['Notes', best(pages)], ['Files', best(files)], ['Charts', best(numbers)]].filter(([, list]) => list.length);
 }
 
 function line(text, words) {

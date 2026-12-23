@@ -5,7 +5,7 @@ import { glide, fly, bump, shake, reveal, move, wait, smooth, lively, quick, cal
 import { $, make, icon, round, fill, write, tick, LOOKS, lookOf, onSystemLook } from './page.js';
 import { light, tank, recolour, burst, rain } from './live.js';
 import { hello, meet, corner } from './welcome.js';
-import { understand as readTask, say, like, weekly, next as nextTime, falls, always } from './repeat.js';
+import { understand as readWhen, say, like, weekly, next as nextTime, falls, always } from './repeat.js';
 import { readNumber, showAmount, keyOf } from './numbers.js';
 import { chartsPage } from './charts.js';
 import { finder } from './find.js';
@@ -15,7 +15,32 @@ import { timeline } from './timeline.js';
 import { focusTimer } from './focus.js';
 import { evening as eveningPage } from './evening.js';
 import { covered } from './cover.js';
+import { wear, chooser } from './background.js';
+import { noteView, besideView } from './notes.js';
+import { nameOf, short, count } from './names.js';
+import { shelf, nextColour, COLOURS } from './shelf.js';
+import { bookPage } from './books.js';
+import { readLabels, LEVELS, levelName } from './labels.js';
+import { menu } from './menu.js';
+import { study, sets, dueCards, cardsOf, forget } from './study.js';
+import { lanes, ways, laneOf } from './lanes.js';
+import { patterns } from './patterns.js';
+import { trash, past } from './past.js';
+import { saver } from './out.js';
+import { arrival } from './arrive.js';
+import { wallView } from './wall.js';
+import { openMap } from './map.js';
+import { openDrawing } from './draw.js';
+import { openSlides } from './slides.js';
+import { worth } from './deck.js';
+import { read } from './marks.js';
+import { speaker } from './speak.js';
+import { openMind, grown } from './mind.js';
 
+const readTask = (typed, options) => {
+  const { left, marks, ...labels } = readLabels(typed, { books: planner.allBooks(), tags: planner.allTags() }), got = readWhen(left, options);
+  return got.text ? { ...got, ...labels, marks: [...got.marks, ...marks].sort((a, b) => a[0] - b[0]) } : { ...readWhen(typed, options), tags: [], level: 0, book: '' };
+};
 const { today, showTime, showSpan, showLong, nameDay } = dates;
 let now = today();
 let show = { view: 'day', day: now, month: now.slice(0, 7) };
@@ -29,6 +54,7 @@ function render() {
   const { root, update } = pages[show.view];
   if (view.firstElementChild !== root) view.replaceChildren(root);
   document.body.classList.toggle('showing-month', show.view === 'month');
+  document.body.classList.toggle('with-note', show.view !== 'month' && planner.settings.rail === 'note');
   update();
   bar();
   side();
@@ -42,7 +68,7 @@ function go(next, morph) {
   const before = show, change = { ...show, ...next };
   if (JSON.stringify(before) === JSON.stringify(change)) return;
   closePop();
-  const same = before.view === change.view && change.view !== 'note', places = tabOrder(), way = Math.sign(places.indexOf(tabOf(change)) - places.indexOf(tabOf(before)));
+  const same = before.view === change.view && !['note', 'book'].includes(change.view), places = tabOrder(), way = Math.sign(places.indexOf(tabOf(change)) - places.indexOf(tabOf(before)));
   const turn = () => { show = change; if (change.view === 'day') page = change.day.slice(0, 7); view.scrollTop = 0; };
   if (morph && document.startViewTransition && !calm()) return reveal(() => { turn(); render(); });
   turn();
@@ -53,7 +79,7 @@ function go(next, morph) {
 }
 
 planner.onChange(({ kind, outside }) => {
-  const gone = tabs.filter(id => !planner.note(id));
+  const gone = tabs.filter(id => !held(id));
   if (gone.length) return gone.forEach(closeTab);
   if (kind === 'settings' || kind === 'all') { look(); settingsPage(); timer.beat(); }
   if (kind === 'notes' && !outside) return render();
@@ -84,9 +110,12 @@ function taskRow(item, small) {
         !small && round('steps', 'Break it into steps', () => toggleSteps(id)),
         !small && round('play', 'Start a timer', event => timer.start(id, event.currentTarget.getBoundingClientRect())),
         !small && round('day', 'Move to another day', event => chooseWhen(id, event.currentTarget)),
+        !small && round('tag', 'Priority, tags and notebook', event => chooseLabels(id, event.currentTarget)),
+        !small && make('button', { class: 'round step-lane', type: 'button', onclick: () => toLane(id, laneOf(planner.item(id)) === 'todo' ? 'doing' : 'todo') }, icon('right')),
         round('close', 'Remove', () => drop(id))),
       make('button', { class: 'when', type: 'button', title: 'Change the day or time', onclick: event => chooseWhen(id, event.currentTarget) })));
   $('.when', row).before(ring(() => small ? showTask(id) : toggleSteps(id)));
+  $('.tools', row).after(make('div', { class: 'pills' }));
   if (!small) row.addEventListener('pointerdown', event => lift(event, id, row));
   return row;
 }
@@ -95,11 +124,14 @@ function updateRow(row, item, place = '') {
   row.classList.toggle('done', !!item.done);
   row.classList.toggle('stepped', !!item.steps.length);
   row.classList.toggle('timing', timer.item() === item.id);
+  const on = $('.step-lane', row), next = laneOf(item) === 'todo' ? 'Move to Doing' : 'Back to To do';
+  if (on && on.title !== next) { on.title = next; on.setAttribute('aria-label', next); }
   updateRing($('.ring', row), item, openSteps.has(item.id));
   const check = $('.check', row), words = $('.words span', row), when = $('.when', row), late = planner.late(item, now) && !place;
   check.setAttribute('aria-checked', String(!!item.done));
   check.setAttribute('aria-label', item.text);
   if (words) write(words, item.text);
+  drawPills(row, item);
   const told = [late ? `from ${nameDay(item.day, now)}` : place === 'when' && !item.done ? nameDay(item.day, now) : '', item.time && !late ? showSpan(item.time, item.length) : item.length ? showLong(item.length) : ''].filter(Boolean).join(', ');
   const said = `${told}|${item.repeat}`;
   if (when.dataset.said !== said) {
@@ -129,6 +161,40 @@ function updateRow(row, item, place = '') {
     make('button', { class: 'soft', type: 'button', onclick: () => planner.editItem(item.id, { day: now, time: '' }) }, 'Yes, today'),
     make('button', { class: 'soft', type: 'button', onclick: event => chooseWhen(item.id, event.currentTarget) }, 'Pick a day'),
     item.repeat ? make('button', { class: 'soft', type: 'button', onclick: () => skip(item.id) }, 'Skip this time') : make('button', { class: 'soft', type: 'button', onclick: () => drop(item.id) }, 'No, drop it')));
+}
+
+function drawPills(row, item) {
+  const book = planner.book(item.book), doing = item.doing && !item.done && !planner.settings.board, said = JSON.stringify([item.level, item.tags, show.view === 'book' ? '' : book, doing]), pills = $('.pills', row);
+  if (pills.dataset.said === said) return;
+  pills.dataset.said = said;
+  $('.flag', row)?.remove();
+  if (item.level) $('.check', row).after(make('span', { class: 'flag', 'data-level': String(item.level), title: levelName(item.level), role: 'img', 'aria-label': levelName(item.level) }, icon('flag')));
+  const all = [...doing ? [make('button', { type: 'button', class: 'pill now-doing', title: 'You are working on this. Click to see the board.', onclick: () => asBoard(true) }, make('i', { class: 'spot' }), 'Doing')] : [], ...book && show.view !== 'book' ? [make('button', { type: 'button', class: 'pill in-book', style: `--book:${book.colour}`, title: `In ${book.name}`, onclick: () => openBook(book.id) }, make('i', { class: 'spot' }), make('span', {}, book.name))] : [], ...item.tags.map(tag => make('button', { type: 'button', class: 'pill', title: `Find everything with #${tag}`, onclick: () => openFind(`#${tag}`) }, make('span', {}, `#${tag}`)))];
+  pills.replaceChildren(...all.slice(0, 3), all.length > 3 ? make('span', { class: 'pill' }, `+${all.length - 3}`) : '');
+  row.classList.toggle('labelled', !!all.length);
+}
+
+function chooseLabels(id, anchor) {
+  openPop(anchor, labelPanel(planner.item(id), ({ level, ...change }) => level === undefined ? planner.editItem(id, change) : planner.setLevel(id, level)));
+}
+function labelPanel(item, change) {
+  let { level = 0, book = '', tags = [] } = item;
+  const levels = make('div', { class: 'choice levels', role: 'radiogroup', 'aria-label': 'Priority' }, LEVELS.map(([value, name]) => make('button', { type: 'button', role: 'radio', value: String(value), onclick: () => { change({ level: level = value }); draw(); } }, value ? make('span', { class: 'flag', 'data-level': String(value) }, icon('flag')) : '', name)));
+  const shelves = make('div', { class: 'pills pick', role: 'radiogroup', 'aria-label': 'Notebook' }), mine = make('div', { class: 'pills pick', role: 'group', 'aria-label': 'Tags' });
+  const input = make('input', { placeholder: 'New tag, like exam', 'aria-label': 'New tag', maxLength: 40, spellcheck: false });
+  const form = make('form', { onsubmit: event => { event.preventDefault(); const fresh = input.value.replace(/^#+/, '').trim().replace(/[^\p{L}\p{N}\p{M}_-]+/gu, '-').replace(/^-+|-+$/g, ''); if (!/\p{L}/u.test(fresh)) return shake(form); input.value = ''; if (!tags.includes(fresh)) change({ tags: tags = [...tags, fresh] }); draw(); } }, icon('tag'), input);
+  const draw = () => {
+    for (const button of levels.children) button.setAttribute('aria-checked', String(Number(button.value) === level));
+    const books = planner.allBooks();
+    shelves.parentElement.hidden = !books.length;
+    shelves.replaceChildren(...[{ id: '', name: 'None' }, ...books].map(one => make('button', { type: 'button', role: 'radio', class: 'pill', style: one.colour && `--book:${one.colour}`, 'aria-checked': String(one.id === book), onclick: () => { change({ book: book = one.id }); draw(); } }, one.colour ? make('i', { class: 'spot' }) : '', one.name)));
+    const all = [...new Set([...tags, ...planner.allTags()])].slice(0, 14);
+    mine.hidden = !all.length;
+    mine.replaceChildren(...all.map(tag => make('button', { type: 'button', class: 'pill', 'aria-pressed': String(tags.includes(tag)), onclick: () => { change({ tags: tags = tags.includes(tag) ? tags.filter(one => one !== tag) : [...tags, tag] }); draw(); } }, `#${tag}`)));
+  };
+  const panel = make('div', { class: 'pop label-room' }, make('h2', {}, 'Priority'), levels, make('div', {}, make('h2', {}, 'Notebook'), shelves), make('h2', {}, 'Tags'), mine, form);
+  draw();
+  return panel;
 }
 
 function skip(id) {
@@ -169,12 +235,25 @@ async function complete(id) {
   if (!planner.toDo(now).length && planner.finished(now).length) celebrate();
 }
 
+function toLane(id, lane) {
+  const item = planner.item(id);
+  if (!item || laneOf(item) === lane) return;
+  if (lane === 'done') return complete(id);
+  if (item.done) planner.unfinish(id);
+  planner.editItem(id, { doing: lane === 'doing' });
+}
+function asBoard(board) {
+  if (planner.settings.board === board) return;
+  keep({ board });
+  redraw();
+  const area_ = $('.lanes', view) ?? $('.tasks', view);
+  if (area_) move(area_, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], smooth);
+}
+
 function drop(id) {
   const gone = planner.removeItem(id);
   toast(gone.repeat && !gone.done ? `Removed “${short(gone.text)}”. It won't come back.` : `Removed “${short(gone.text)}”`, 'Undo', () => planner.bringBack('items', gone));
 }
-
-const short = (text, length = 40) => text.length > length ? `${text.slice(0, length).trim()}…` : text;
 
 function edit(id, row) {
   const words = $('.words', row), item = planner.item(id);
@@ -206,8 +285,8 @@ function dayPage() {
   const back = make('button', { class: 'soft', type: 'button', onclick: () => go({ day: now }) }, 'Back to today');
   const open = make('ul', { class: 'tasks' }), done = make('ul', { class: 'tasks' });
   const fold = make('button', { class: 'fold', type: 'button', onclick: () => { showDone = !showDone; redraw(); } }, icon('right'), make('span'));
-  const clear = make('div', { class: 'clear' });
-  const root = make('div', {}, make('header', { class: 'top' }, pool.element, make('div', {}, title, under), back), evening.card, open, clear, fold, done);
+  const clear = make('div', { class: 'clear' }), way = ways(asBoard), board = lanes({ create: anyRow(), update: (row, i) => anyUpdate(show.day === now ? '' : 'day')(row, i) });
+  const root = make('div', {}, make('header', { class: 'top' }, pool.element, make('div', {}, title, under), back, way.root), evening.card, open, board.root, clear, fold, done);
 
   function update() {
     const { day } = show, list = planner.toDo(day, now), finished = planner.finished(day, now);
@@ -217,11 +296,16 @@ function dayPage() {
     pool.fill(all ? ready / all : 0);
     pool.element.classList.toggle('full', !!all && ready === all);
     back.hidden = day === now;
-    fill(open, list, i => `i:${i.id}`, anyRow(), anyUpdate(day === now ? '' : 'day'));
-    fold.hidden = !finished.length;
+    const boarded = planner.settings.board;
+    way.update(boarded);
+    way.root.hidden = !all && !boarded;
+    board.root.hidden = !boarded || !list.length && !finished.length;
+    board.update(boarded ? [...list, ...finished] : []);
+    fill(open, boarded ? [] : list, i => `i:${i.id}`, anyRow(), anyUpdate(day === now ? '' : 'day'));
+    fold.hidden = boarded || !finished.length;
     write(fold.lastElementChild, `${finished.length} done`);
     fold.setAttribute('aria-expanded', String(showDone));
-    fill(done, showDone ? finished : [], i => `i:${i.id}`, i => taskRow(i), (row, i) => updateRow(row, i, 'day'));
+    fill(done, showDone && !boarded ? finished : [], i => `i:${i.id}`, i => taskRow(i), (row, i) => updateRow(row, i, 'day'));
     emptyDay(clear, list.length, ready, day);
   }
   return { root, update };
@@ -323,7 +407,8 @@ function openDay(day, anchor) {
 }
 
 let tabs = [];
-const tabOf = place => place.view === 'note' ? place.note : place.view;
+const held = id => planner.note(id) ?? planner.book(id);
+const tabOf = place => place.view === 'note' ? place.note : place.view === 'book' ? place.book : place.view;
 const tabOrder = () => ['day', 'month', 'charts', ...tabs];
 const keepTabs = () => { planner.settings.tabs = tabs; backend.setTabs(tabs).catch(problem); };
 
@@ -331,6 +416,7 @@ function turnTo(place) {
   if (place === 'day') go({ view: 'day', day: now });
   else if (place === 'month') go({ view: 'month', month: page }, true);
   else if (place === 'charts') { pages.charts.home(); go({ view: 'charts' }); }
+  else if (planner.book(place)) go({ view: 'book', book: place });
   else go({ view: 'note', note: place });
 }
 
@@ -339,14 +425,19 @@ function openNote(id) {
   go({ view: 'note', note: id });
 }
 
+function openBook(id) {
+  if (!tabs.includes(id)) { tabs = [...tabs, id]; keepTabs(); }
+  go({ view: 'book', book: id });
+}
+
 function closeTab(id) {
-  const at = tabs.indexOf(id), open = show.view === 'note' && show.note === id;
+  const at = tabs.indexOf(id), open = tabOf(show) === id;
   if (at < 0) return;
   const next = tabs[at + 1] ?? tabs[at - 1] ?? 'day';
-  if (open && planner.note(id)) turnTo(next);
+  if (open && held(id)) turnTo(next);
   tabs = tabs.filter(other => other !== id);
   keepTabs();
-  if (open && !planner.note(id)) return turnTo(next);
+  if (open && !held(id)) return turnTo(next);
   glide($('#tabs'), bar);
 }
 
@@ -354,22 +445,23 @@ function bar() {
   const left = planner.toDo(now, now).filter(i => !i.done).length, count = $('#tab-day small'), before = count.textContent;
   write(count, left ? String(left) : '');
   if (before && left && before !== String(left)) bump(count);
-  write($('.leaf'), String(Number(now.slice(8))));
+  for (const leaf of document.querySelectorAll('.leaf')) write(leaf, String(Number(now.slice(8))));
   current($('#tab-day'), show.view === 'day');
   current($('#tab-month'), show.view === 'month');
   current($('#tab-charts'), show.view === 'charts');
-  box.placeholder = show.view === 'charts' ? 'Try spent 450 food' : 'Add anything…';
-  fill($('#open-notes'), tabs.map(planner.note).filter(Boolean), n => `t:${n.id}`, n => make('div', { class: 'tab paged', onauxclick: event => event.button === 1 && closeTab(n.id) },
-    make('button', { type: 'button', onclick: () => openNote(n.id) }), make('i', { class: 'sheet' }), make('span'), round('close', 'Close tab', () => closeTab(n.id))), (tab, n) => {
-    const name = nameOf(n);
+  box.placeholder = show.view === 'charts' ? 'Try spent 450 food' : show.view === 'book' ? `Add a task to ${short(planner.book(show.book).name, 24)}…` : 'Add anything…';
+  fill($('#open-notes'), tabs.map(held).filter(Boolean), n => `t:${n.id}`, n => make('div', { class: 'tab paged', onauxclick: event => event.button === 1 && closeTab(n.id) },
+    make('button', { type: 'button', onclick: () => turnTo(n.id) }), n.colour ? make('i', { class: 'spot' }) : n.kind === 'board' ? icon('wall') : make('i', { class: 'sheet' }), make('span'), round('close', 'Close tab', () => closeTab(n.id))), (tab, n) => {
+    const name = n.colour ? n.name : nameOf(n);
+    if (n.colour) tab.style.setProperty('--book', n.colour);
     write($('span', tab), name);
     tab.firstElementChild.setAttribute('aria-label', name);
     tab.firstElementChild.title = name;
-    current(tab, show.view === 'note' && show.note === n.id);
-    current(tab.firstElementChild, show.view === 'note' && show.note === n.id);
+    current(tab, tabOf(show) === n.id);
+    current(tab.firstElementChild, tabOf(show) === n.id);
   });
-  slideSlab();
   upNext();
+  slideSlab();
 }
 
 let slabAt;
@@ -392,7 +484,8 @@ function slideSlab() {
   if (tab && tab !== slabTab && tab.parentElement === notesBar) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   slabTab = tab;
   edges();
-  if (!tab) return;
+  slab.hidden = !tab;
+  if (!tab) return void (slabAt = undefined);
   const to = placeSlab(tab), from = slabAt;
   if (from?.left === to.left && from.width === to.width) return;
   slabAt = to;
@@ -438,23 +531,8 @@ function upNext() {
   nextShown = item.id;
 }
 
-function side() {
-  const list = planner.allNotes();
-  fill($('#notes'), list.length ? list : [{ id: '' }], n => n.id ? `n:${n.id}` : 'none', n => n.id
-    ? make('li', {}, make('button', { type: 'button', onclick: () => openNote(n.id) }, make('i', { class: 'sheet' }), make('b'), make('small')))
-    : make('li', { class: 'hint' }, 'Write things down, and link the files that go with them.'),
-  (row, n) => {
-    if (!n.id) return;
-    write($('b', row), nameOf(n));
-    const about = [n.files.length ? `${n.files.length} ${n.files.length === 1 ? 'file' : 'files'}` : '', n.title ? firstLine(n.text) : ''].filter(Boolean).join(' · ');
-    write($('small', row), about);
-    $('small', row).hidden = !about;
-    current(row.firstElementChild, show.view === 'note' && show.note === n.id);
-  });
-}
+const side = () => { shelves.draw(); write($('#open-cards small'), String(dueCards(now).length || '')); bin.draw(); $('#today-page').lastElementChild.hidden = !planner.dayNote(now)?.updated; };
 const current = (element, yes) => yes ? element.setAttribute('aria-current', 'page') : element.removeAttribute('aria-current');
-const firstLine = text => text.trim().split('\n')[0].slice(0, 60);
-const nameOf = n => n.title.trim() || firstLine(n.text) || n.files[0]?.name || 'New note';
 
 function daysGrid(grid, month, picked, choose, dots) {
   dates.monthDays(month).forEach((day, i) => {
@@ -484,20 +562,24 @@ const hours = timeline({
 $('.rail').append(hours.root);
 
 function railWay(rail_) {
-  if (planner.settings.rail === rail_) return;
+  const was = planner.settings.rail, order = ['month', 'hours', 'note'];
+  if (was === rail_) return;
   keep({ rail: rail_ });
   hours.home();
+  document.body.classList.toggle('with-note', show.view !== 'month' && rail_ === 'note');
   rail();
-  move(rail_ === 'hours' ? hours.root : $('.rail .scroll'), [{ opacity: 0, transform: `translateX(${rail_ === 'hours' ? 30 : -30}px)` }, { opacity: 1, transform: 'none' }], smooth);
+  move({ month: $('.rail .scroll'), hours: hours.root, note: beside.root }[rail_], [{ opacity: 0, transform: `translateX(${order.indexOf(rail_) > order.indexOf(was) ? 30 : -30}px)` }, { opacity: 1, transform: 'none' }], smooth);
 }
 for (const button of $('#rail-way').children) button.addEventListener('click', () => railWay(button.value));
 
 function rail() {
-  const byHours = planner.settings.rail === 'hours';
-  for (const button of $('#rail-way').children) button.setAttribute('aria-checked', String((button.value === 'hours') === byHours));
-  $('.rail .scroll').hidden = byHours;
-  hours.root.hidden = !byHours;
-  if (byHours) return hours.update(show.day);
+  const way = planner.settings.rail;
+  for (const button of $('#rail-way').children) button.setAttribute('aria-checked', String(button.value === way));
+  $('.rail .scroll').hidden = way === 'hours' || way === 'note';
+  hours.root.hidden = way !== 'hours';
+  beside.root.hidden = way !== 'note';
+  if (way === 'hours') return hours.update(show.day);
+  if (way === 'note') return beside.update();
   write($('#mini-title'), dates.monthYear(`${page}-01`));
   daysGrid($('#mini-days'), page, show.view === 'day' ? show.day : '', day => go({ view: 'day', day }), true);
   const groups = planner.comingUp(7, now), soon = $('#soon');
@@ -526,108 +608,92 @@ function turnMini(count) {
   move($('#mini-days'), [{ opacity: 0, transform: `translateX(${count * 26}px)` }, { opacity: 1, transform: 'none' }], smooth);
 }
 
-const KINDS = [['#d2473d', 'pdf'], ['#3a66c8', 'doc docx odt pages txt md rtf'], ['#23885a', 'xls xlsx csv ods numbers'], ['#cd6a1a', 'ppt pptx key odp'], ['#2f82d6', 'png jpg jpeg gif webp heic svg avif bmp tiff'], ['#7c50cc', 'mp4 mov mkv webm avi'], ['#c43f85', 'mp3 wav m4a flac aac ogg'], ['#8f6f1c', 'zip rar 7z gz tar dmg']];
-const ending = name => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1].toLowerCase() ?? '';
-
-function notePage() {
-  const title = make('input', { class: 'title', placeholder: 'Title', 'aria-label': 'Title' });
-  const text = make('textarea', { placeholder: 'Write anything…', 'aria-label': 'Note' });
-  const files = make('div', { class: 'files' });
-  const drop = make('div', { class: 'drop' }, icon('link'), make('p', {}, 'Drop files here to link them. They stay where they are on your computer.'),
-    make('button', { class: 'soft', type: 'button', onclick: () => backend.chooseFiles().then(link).catch(problem) }, 'Choose files'));
-  const remove = round('bin', 'Delete this note', () => {
-    const gone = planner.removeNote(show.note);
-    toast(`Deleted “${short(nameOf(gone))}”`, 'Undo', () => { planner.bringBack('notes', gone); openNote(gone.id); });
-  });
-  const root = make('div', { class: 'note-page' }, make('header', { class: 'top' }, title, remove), text, files, drop);
-  let shown = '', timer, lost = new Set();
-
-  const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; };
-  const save = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    const note = planner.note(shown);
-    if (note && (note.title !== title.value || note.text !== text.value)) planner.editNote(shown, { title: title.value, text: text.value });
-  };
-  const later = () => { clearTimeout(timer); timer = setTimeout(save, 120); };
-  title.addEventListener('input', later);
-  text.addEventListener('input', () => { fit(); later(); });
-  title.addEventListener('blur', save);
-  text.addEventListener('blur', save);
-  addEventListener('pagehide', save);
-  title.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); text.focus(); } });
-  text.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-    const start = text.value.lastIndexOf('\n', text.selectionStart - 1) + 1, line = text.value.slice(start, text.selectionStart), dash = /^(\s*[-•*] )(.*)$/.exec(line);
-    if (!dash) return;
-    event.preventDefault();
-    if (dash[2]) return document.execCommand('insertText', false, `\n${dash[1]}`);
-    text.setSelectionRange(start, text.selectionStart);
-    document.execCommand('delete');
-  });
-  new ResizeObserver(() => root.isConnected && fit()).observe(view);
-
-  async function lookFor() {
-    const note = planner.note(shown);
-    if (!note?.files.length) return;
-    const missing = new Set(await backend.missingFiles(note.files.map(f => f.path)));
-    if ([...missing].join() === [...lost].join()) return;
-    lost = missing;
-    if (show.view === 'note') render();
-  }
-  addEventListener('focus', () => show.view === 'note' && lookFor());
-
-  function update() {
-    if (shown !== show.note) {
-      save();
-      shown = show.note;
-      lost = new Set();
-      const note = planner.note(shown);
-      title.value = note.title;
-      text.value = note.text;
-      queueMicrotask(() => { fit(); if (!note.title && !note.text && !note.files.length) title.focus(); });
-      lookFor();
-    }
-    const note = planner.note(shown);
-    fill(files, note.files, f => `f:${f.path}`, f => {
-      const kind = ending(f.name), colour = KINDS.find(([, names]) => names.split(' ').includes(kind))?.[0];
-      const paper = make('i', { class: `paper${f.folder ? ' folder' : ''}`, style: colour && !f.folder ? `--kind:${colour}` : undefined }, f.folder ? '' : kind.slice(0, 4).toUpperCase());
-      return make('div', { class: 'file' },
-        make('button', { type: 'button', onclick: event => event.currentTarget.parentElement.classList.contains('lost') ? find(f) : backend.openFile(f.path).catch(error => { problem(error); lookFor(); }) }, paper, make('span', {}, make('b', { title: f.path }, f.name), make('small'))),
-        make('div', { class: 'tools' }, round('folder', 'Show in its folder', () => backend.revealFile(f.path).catch(problem)), round('close', 'Unlink (the file stays)', () => unlink(f))));
-    }, (card, f) => {
-      card.classList.toggle('lost', lost.has(f.path));
-      write($('small', card), lost.has(f.path) ? 'Moved or deleted. Click to find it' : placeOf(f.path));
-    });
-  }
-  const placeOf = path => path.split(/[\\/]/).slice(-3, -1).join(' › ');
-
-  function link(added) {
-    if (!added?.length) return;
-    const have = planner.note(shown).files, fresh = added.filter(f => !have.some(old => old.path === f.path));
-    if (!fresh.length) return toast('Already linked to this note');
-    save();
-    planner.editNote(shown, { files: [...have, ...fresh] });
-    glideFiles(fresh);
-  }
-  const glideFiles = fresh => { for (const f of fresh) { const card = files.querySelector(`[data-key="${CSS.escape(`f:${f.path}`)}"]`); if (card) move(card, [{ opacity: 0, transform: 'scale(.8) translateY(16px)' }, { opacity: 1, transform: 'none' }], lively); } };
-  function unlink(f) {
-    const before = planner.note(shown).files, id = shown;
-    glide(files, () => planner.editNote(id, { files: before.filter(old => old.path !== f.path) }));
-    toast(`Unlinked “${short(f.name)}”. The file is still on your computer.`, 'Undo', () => planner.note(id) && planner.editNote(id, { files: before }));
-  }
-  async function find(f) {
-    const [found] = await backend.findFile(f.name).catch(error => (problem(error), []));
-    if (!found) return;
-    lost.delete(f.path);
-    planner.editNote(shown, { files: planner.note(shown).files.map(old => old.path === f.path ? found : old) });
-    lookFor();
-  }
-  return { root, update, link };
+function removeNote(id) {
+  const gone = planner.removeNote(id), empty = planner.emptyNote(gone);
+  if (!empty) bump($('#open-trash svg'));
+  toast(empty ? 'The empty note is gone' : `“${short(nameOf(gone), 32)}” is in the trash`, 'Undo', () => { planner.bringBack('notes', gone); openNote(gone.id); });
+}
+function removeBook(id) {
+  const gone = planner.removeBook(id);
+  toast(`Deleted the notebook “${short(gone.book.name, 28)}”. Its notes and tasks are still here.`, 'Undo', () => { planner.returnBook(gone); openBook(id); });
 }
 
-function newNote(files) {
-  openNote(planner.addNote(files).id);
+function noteFor(name, from) {
+  const found = planner.named(name), day = /^\d{4}-\d\d-\d\d$/.test(name) && dates.toDay(dates.toDate(name)) === name;
+  return found ?? (day ? planner.dayPage(name) : planner.addNote([], { title: name, book: planner.note(from)?.book ?? '' }));
+}
+function followLink(name, part, id) {
+  const note = planner.note(id) ?? noteFor(name, show.note);
+  openNote(note.id);
+  if (part) wait(80).then(() => pages.note.words.reach(part));
+}
+function besideLink(name, part, id) {
+  const note = planner.note(id) ?? noteFor(name, planner.settings.beside);
+  openBeside(note.id);
+  if (part) wait(80).then(() => beside.view.words.reach(part));
+}
+
+function newNote(files = [], more = {}) {
+  openNote(planner.addNote(files, { book: show.view === 'book' ? show.book : '', ...more }).id);
+}
+
+function openBeside(id) {
+  const changed_ = planner.settings.beside !== id;
+  if (show.view === 'month') go({ view: 'day', day: now });
+  if (changed_) keep({ beside: id });
+  if (planner.settings.rail !== 'note') return railWay('note');
+  beside.update();
+  if (changed_) beside.turn();
+}
+function pickNote(anchor, choose, but) {
+  menu({ at: anchor, wide: true, find: 'Find a note', items: [{ name: 'New note', icon: 'plus', always: true, fresh: true }, ...planner.allNotes().filter(note => note.id !== but).map(note => ({ group: 'Your notes', name: nameOf(note), about: planner.book(note.book)?.name, sheet: note.kind !== 'board', icon: 'wall', id: note.id }))], choose: item => choose(item.fresh ? planner.addNote([], { book: planner.note(but)?.book ?? '' }) : planner.note(item.id)) });
+}
+function openToday() {
+  go({ view: 'day', day: now });
+  openBeside('');
+  beside.view.words.focus(true);
+}
+function chooseBeside(anchor, choose) {
+  menu({ at: anchor, wide: true, items: [{ name: 'Page of the day', icon: 'day', about: 'Follows the day you are looking at', id: '' }, ...planner.allNotes().filter(note => !note.day && note.kind !== 'board').slice(0, 40).map(note => ({ group: 'Your notes', name: nameOf(note), about: planner.book(note.book)?.name, sheet: true, id: note.id }))], choose: ({ id }) => choose(id) });
+}
+
+const rooms = study({ toast: (...all) => toast(...all), openNote });
+const cardAct = note => { const { all, due } = cardsOf(note); return all.length > 1 && { key: 'cards', name: due.length ? `Practise ${count(due.length, 'card')}` : count(all.length, 'card'), title: 'Practise the words and meanings in this note', icon: 'cards', on: !!due.length, act: () => rooms.begin(note.id) }; };
+const shows = new WeakMap(), showable = note => { if (!shows.has(note)) shows.set(note, worth(read(note.text))); return shows.get(note); };
+const voice = speaker({ keep: (...all) => keep(...all), openNote: id => openNote(id), shown: id => show.view === 'note' && show.note === id && !onWall() ? pages.note.words : planner.settings.rail === 'note' && beside.shown() === id ? beside.view.words : undefined, heard: () => pages.note && render() });
+const acts = (note, { words }) => note.pattern ? [{ key: 'use', name: 'Start a note from this template', icon: 'plus', act: () => forms.begin(planner.note(note.id)) }] : [
+  !note.day && { key: 'book', name: planner.book(note.book)?.name ?? 'Notebook', title: 'Put this note in a notebook', icon: 'book', colour: planner.book(note.book)?.colour, act: anchor => chooseBook(anchor, note) },
+  cardAct(note),
+  !note.kind && grown(note) && { key: 'mind', name: 'Mind map', title: 'See this note as a mind map', icon: 'mind', act: () => openMind(planner.note(note.id), { reach: words.reach, print: out.picture }) },
+  !note.kind && showable(note) && { key: 'slides', name: 'Slides', title: 'Show this note as slides', icon: 'slides', act: () => openSlides(planner.note(note.id)) },
+  !note.kind && note.text.trim() && voice.can() && { key: 'listen', name: voice.on(note.id) ? 'Listening' : 'Listen', title: 'Your computer reads this note to you', icon: 'voice', on: voice.on(note.id), act: () => voice.on(note.id) ? voice.away() : voice.begin(planner.note(note.id), words.blocks()) },
+].filter(Boolean);
+const say_ = (...all) => toast(...all), forms = patterns({ toast: say_, openNote: id => openNote(id) }), bin = trash({ toast: say_, openNote: id => openNote(id) }), older = past({ toast: say_ }), out = saver({ toast: say_ }), arriving = arrival({ toast: say_, openNote: id => openNote(id), openBook: id => openBook(id) });
+function more(anchor, note, { paper: page } = {}) {
+  const what = note.kind ? 'This whiteboard' : 'This note', sheet = page?.();
+  const act = work => () => work(planner.note(note.id));
+  menu({ at: anchor, items: [
+    sheet && { group: 'Print or save a copy', name: 'Print or save as PDF', icon: 'print', act: () => out.picture(nameOf(note), sheet) },
+    ...note.kind ? [] : [{ name: 'Print or save as PDF', icon: 'print', act: act(out.print) }, { name: 'Save as a web page', icon: 'web', act: act(note => out.save(note, 'page')) }, { name: 'Save as Markdown', icon: 'page', act: act(note => out.save(note, 'markdown')) }].map(item => ({ group: 'Print or save a copy', ...item })),
+    !note.kind && !note.pattern && { group: what, name: 'Show it on the right side', icon: 'beside', act: () => openBeside(note.day ? '' : note.id) },
+    { group: what, name: 'Older versions', icon: 'clock', act: act(older.open) },
+    !note.kind && !note.pattern && { group: 'This note', name: 'Make a template of it', icon: 'template', act: act(forms.make) },
+    { group: what, name: note.pattern ? 'Delete this template' : 'Move to the trash', icon: 'bin', act: () => removeNote(note.id) },
+  ].filter(Boolean), choose: item => item.act() });
+}
+function chooseBook(anchor, note) {
+  const put = book => planner.editNotes([{ id: note.id, book }]);
+  menu({ at: anchor, items: [...planner.allBooks().map(book => ({ name: book.name, spot: book.colour, on: note.book === book.id, act: () => put(book.id) })), note.book && { name: 'No notebook', icon: 'close', act: () => put('') }, { name: 'New notebook', icon: 'plus', act: () => askBook(anchor, book => put(book.id)) }].filter(Boolean), choose: item => item.act() });
+}
+function askBook(anchor, done = book => openBook(book.id)) {
+  const input = make('input', { placeholder: 'Physics, Work, Home…', 'aria-label': 'Name of the notebook', maxLength: 60, spellcheck: false });
+  let colour = nextColour();
+  const spots = make('div', { class: 'spots', role: 'radiogroup', 'aria-label': 'Colour' }, COLOURS.map(value => make('button', { type: 'button', role: 'radio', value, style: `--book:${value}`, 'aria-label': 'Colour', onclick: () => { colour = value; draw(); input.focus(); } }, make('i', { class: 'spot' }))));
+  const draw = () => { for (const spot of spots.children) spot.setAttribute('aria-checked', String(spot.value === colour)); };
+  const form = make('form', { onsubmit: event => { event.preventDefault(); const name = input.value.trim().replace(/\s+/g, ' '); if (!name) return shake(form); closePop(); done(planner.addBook(name, colour)); } }, icon('book'), input);
+  draw();
+  openPop(anchor, make('div', { class: 'pop book-room' }, make('h2', {}, 'New notebook'), form, spots, make('button', { class: 'soft main', type: 'button', onclick: () => form.requestSubmit() }, 'Make it')));
+  input.focus();
 }
 
 let plain = false, chosen, asTask = false;
@@ -638,8 +704,8 @@ function understand() {
     const got = readNumber(typed, { now, day, known: planner.allCharts(), eager: show.view === 'charts' });
     if (got) return { ...got, ...chosen?.day && { day: chosen.day }, number: true };
   }
-  const got = plain ? { text: typed.trim().replace(/\s+/g, ' '), day, time: '', length: 0, repeat: '', marks: [] } : readTask(typed, { day });
-  return { ...got, ...chosen };
+  const got = plain ? { text: typed.trim().replace(/\s+/g, ' '), day, time: '', length: 0, repeat: '', tags: [], level: 0, book: '', marks: [] } : readTask(typed, { day });
+  return { ...got, book: got.book || (show.view === 'book' ? show.book : ''), ...chosen };
 }
 
 function preview() {
@@ -669,7 +735,12 @@ function preview() {
   again.dataset.said = rule;
   again.replaceChildren(icon('repeat'), rule);
   again.classList.toggle('set', !!got.repeat);
-  time.hidden = again.hidden = !!got.number;
+  const label = $('#add-label'), told = got.number ? '' : [got.level ? LEVELS[got.level][1] : '', planner.book(got.book)?.name, ...got.tags.map(tag => `#${tag}`)].filter(Boolean).join(', ') || 'Tag';
+  if (label.dataset.said && label.dataset.said !== told) bump(label);
+  label.dataset.said = told;
+  label.replaceChildren(icon(got.level ? 'flag' : 'tag'), short(told, 34));
+  label.classList.toggle('set', told !== 'Tag');
+  time.hidden = again.hidden = label.hidden = !!got.number;
   number.hidden = !got.number;
   if (got.number) {
     const said = `${got.name} ${showAmount(got.amount, got.unit)}`;
@@ -691,7 +762,7 @@ function add(event) {
   preview();
   const inSight = show.view === 'day' && got.day === show.day, id = crypto.randomUUID();
   if (inSight) landing = new Map([[`i:${id}`, from]]);
-  const item = planner.addItem({ id, text: got.text, day: got.day, time: got.time, repeat: got.repeat, length: got.length });
+  const item = planner.addItem({ id, text: got.text, day: got.day, time: got.time, repeat: got.repeat, length: got.length, book: got.book, tags: got.tags, level: got.level });
   hintReminders(item);
   leaveQuick();
   landing = undefined;
@@ -700,7 +771,8 @@ function add(event) {
 }
 
 async function send(item, from) {
-  if (planner.settings.rail === 'hours' && show.view !== 'month') return toast(`Added to ${nameDay(item.day, now)}`, 'Show', () => go({ view: 'day', day: item.day }));
+  if (show.view === 'book' && item.book === show.book) return reach(`i:${item.id}`);
+  if (planner.settings.rail !== 'month' && show.view !== 'month') return toast(`Added to ${nameDay(item.day, now)}`, 'Show', () => go({ view: 'day', day: item.day }));
   const targets = show.view === 'month' ? [`.square[data-drop="${item.day}"]`] : [`#mini-days [data-drop="${item.day}"]`];
   const target = $(targets[0]) ?? (item.day === now ? $('#tab-day') : show.view === 'month' ? $('#tab-month') : $('#mini-next'));
   const card = make('div', {}, item.text);
@@ -757,6 +829,7 @@ box.addEventListener('keydown', event => {
 });
 $('#add-plain').addEventListener('click', () => { if (understand().number) { asTask = true; chosen = undefined; } else plain = true; preview(); box.focus(); });
 $('#add-number').addEventListener('click', () => box.focus());
+$('#add-label').addEventListener('click', event => openPop(event.currentTarget, labelPanel(understand(), change => { chosen = { ...chosen, ...change }; preview(); })));
 for (const chip of [$('#add-day'), $('#add-time'), $('#add-repeat')]) chip.addEventListener('click', () => whenPop(chip, understand(), change => { chosen = { ...chosen, ...change }; preview(); }, () => box.focus()));
 
 const chooseWhen = (id, anchor) => {
@@ -936,7 +1009,10 @@ function lift(event, id, row) {
 function pickUp(row, start, id) {
   closePop();
   getSelection()?.removeAllRanges();
-  const item = planner.item(id), at = row.getBoundingClientRect(), list = row.closest('.tasks');
+  const item = planner.item(id), at = row.getBoundingClientRect(), board = row.closest('.lanes'), lane = () => row.closest('.lane')?.dataset.lane;
+  const steady = on => board?.querySelectorAll('.lane').forEach(one => { one.style.minHeight = on ? `${one.offsetHeight}px` : ''; if (!on) one.classList.remove('over'); });
+  steady(true);
+  let list = row.closest('.tasks:not(.fixed)');
   const sorts = list && !item.done && (!item.time || planner.late(item, now));
   const card = row.cloneNode(true);
   card.classList.add('lifted');
@@ -968,7 +1044,8 @@ function pickUp(row, start, id) {
       y = py - start.y;
       frame ??= requestAnimationFrame(draw);
       const beneath = document.elementFromPoint(px, py), under = beneath?.closest('[data-drop]');
-      if (beneath?.closest('#rail-way [value=hours]')) railWay('hours');
+      const way = beneath?.closest('#rail-way :is([value=hours], [value=month])')?.value;
+      if (way) railWay(way);
       if (beneath?.closest('.hours-scroll')) spot = hours.aim(py, item, down);
       else if (spot) { spot = undefined; hours.away(); }
       card.classList.toggle('aiming', !!spot);
@@ -978,17 +1055,19 @@ function pickUp(row, start, id) {
         over?.classList.add('over');
         frame ??= requestAnimationFrame(draw);
       }
-      if (!sorts || over || spot) return;
-      const rows = [...list.children].filter(other => other !== row && sortable(other));
+      const room = board && beneath?.closest('.lane')?.querySelector('ul') || list;
+      if (over || spot || !room || room === row.parentElement && !sorts) return;
+      const rows = [...room.children].filter(other => other !== row && sortable(other));
       const next = rows.find(other => { const box = other.getBoundingClientRect(); return py < box.top + box.height / 2; });
       const place = next ?? null;
-      if (place === row.nextElementSibling || (!place && list.lastElementChild === row)) return;
-      glide(list, () => list.insertBefore(row, place));
+      if (room === row.parentElement && (place === row.nextElementSibling || !place && room.lastElementChild === row)) return;
+      glide(board ?? room, () => { room.insertBefore(row, place); board?.querySelectorAll('.lane').forEach(one => one.classList.toggle('over', one.contains(row) && one.dataset.lane !== laneOf(item))); });
     },
     async let(dropped) {
       cancelAnimationFrame(frame);
       over?.classList.remove('over');
       hours.away();
+      if (board) glide(board, () => steady(false));
       if (dropped && spot) {
         const { day, time, length } = spot, before = { day: item.day, time: item.time, length: item.length };
         card.remove();
@@ -1008,7 +1087,8 @@ function pickUp(row, start, id) {
         toast(`Moved to ${nameDay(day, now)}`, 'Undo', () => planner.editItem(id, { day: item.day }));
         return;
       }
-      if (dropped && sorts) {
+      const goes = dropped && board && lane() !== laneOf(item) && lane();
+      if (dropped && (sorts || goes) && list) {
         const near = way => { let other = row[way]; while (other && !sortable(other)) other = other[way]; return other && planner.item(other.dataset.key.slice(2)); };
         const before = near('previousElementSibling'), after = near('nextElementSibling');
         if (before && before.order > item.order || after && after.order < item.order) planner.place(id, before, after);
@@ -1017,6 +1097,7 @@ function pickUp(row, start, id) {
       await move(card, [{ transform: card.style.transform }, { transform: `translate(${home.left - at.left}px, ${home.top - at.top}px)` }], smooth).finished.catch(() => {});
       card.remove();
       row.classList.remove('held');
+      if (goes) { if (goes === 'done') sparkle($('.check i', row)); return toLane(id, goes); }
       redraw();
     },
   };
@@ -1035,9 +1116,24 @@ const problem = error => toast(error.message);
 
 function look(x, y) {
   const next = lookOf(planner.settings.theme), root = document.documentElement;
-  if (root.dataset.theme === next) return;
-  reveal(() => { root.dataset.theme = next; recolour(); }, x, y);
+  if (root.dataset.theme === next && worn === JSON.stringify(planner.settings.background)) return;
+  reveal(() => dress(next), x, y);
 }
+let worn, keeping;
+function dress(next) {
+  document.documentElement.dataset.theme = next;
+  wear(planner.settings.background, next);
+  worn = JSON.stringify(planner.settings.background);
+  recolour();
+}
+const ground = chooser(() => planner.settings.background, (background, x, y) => {
+  planner.settings.background = background;
+  if (x === undefined) dress(lookOf(planner.settings.theme));
+  else look(x, y);
+  clearTimeout(keeping);
+  keeping = setTimeout(() => backend.setBackground(background).catch(problem), x === undefined ? 250 : 0);
+});
+$('#background').append(ground.root);
 onSystemLook(() => look());
 
 function settingsPage() {
@@ -1052,6 +1148,7 @@ function settingsPage() {
     } }, make('div', { class: 'face' }, ...(name === 'auto' ? ['daylight', 'night'] : [name]).map(theme => make('div', { class: 'scene', 'data-theme': theme }, make('i'), make('i'), make('i')))), label)));
   }
   for (const button of themes.children) button.setAttribute('aria-checked', String(button.value === (planner.settings.theme || 'auto')));
+  ground.draw();
   $('#autostart').checked = planner.about.autostart;
   $('#your-name').value = planner.settings.name ?? '';
   const times = $('#remind-when'), { remind: minutes, stay } = planner.settings;
@@ -1066,11 +1163,23 @@ function settingsPage() {
   write($('#stay-where'), { darwin: 'Upfront stays in the Dock until you quit it.', linux: 'Upfront keeps running. Open it again to bring the window back.' }[planner.about.system] ?? 'Upfront stays next to the clock until you quit it there.');
 }
 
-const CHOICES = ['rail', 'quick', 'wrapped', 'countAs', 'goal', 'focus'];
+const CHOICES = ['rail', 'quick', 'wrapped', 'countAs', 'goal', 'focus', 'board', 'beside', 'folded', 'voice', 'pace'];
 function keep(change) {
   const { settings } = planner, before = Object.fromEntries(Object.keys(change).map(name => [name, settings[name]]));
   Object.assign(settings, change);
   return backend.setChoices(Object.fromEntries(CHOICES.map(name => [name, settings[name]]))).catch(error => { Object.assign(settings, before); render(); settingsPage(); problem(error); });
+}
+
+function notesPage({ folder, chosen: own, trouble }) {
+  const act = work => () => work().then(notesPage).catch(problem);
+  $('#notes-place').replaceChildren(make('div', { class: 'kept' }, make('div', {}, make('b', {}, own ? folder : 'In Upfront’s own folder'),
+    make('small', {}, 'Every note is an ordinary file, so other apps can open it too, and you can always take your notes with you.')),
+  make('button', { class: 'soft', type: 'button', onclick: () => backend.openNotesFolder().catch(problem) }, 'Show'),
+  own && make('button', { class: 'soft', type: 'button', onclick: act(backend.resetNotesFolder) }, 'Stop'),
+  make('button', { class: 'soft', type: 'button', onclick: act(backend.chooseNotesFolder) }, own ? 'Change' : 'Choose a folder')),
+  trouble ? make('p', { class: 'trouble' }, trouble) : '',
+  make('div', { class: 'kept' }, make('div', {}, make('b', {}, 'Bring notes in'), make('small', {}, 'From Notion, Obsidian, or any folder or file with notes.')), make('button', { class: 'soft', type: 'button', id: 'bring-in', onclick: () => { $('#settings').close(); arriving.open(); } }, 'Bring in')),
+  make('div', { class: 'kept' }, make('div', {}, make('b', {}, 'Take everything with you'), make('small', {}, 'One zip file with your notes, pictures, tasks and charts, ready for other apps.')), make('button', { class: 'soft', type: 'button', id: 'save-all', onclick: event => out.everything(event.currentTarget) }, 'Save a copy')));
 }
 
 function backupsPage({ folder, problem: trouble, list }) {
@@ -1099,6 +1208,7 @@ async function bringBack(path) {
 function openSettings() {
   settingsPage();
   backend.backups().then(backupsPage).catch(problem);
+  backend.notesPlace().then(notesPage).catch(problem);
   const dialog = $('#settings');
   dialog.showModal();
   move(dialog, [{ opacity: 0, transform: 'translateY(22px) scale(.97)' }, { opacity: 1, transform: 'none' }], smooth);
@@ -1129,10 +1239,16 @@ $('#tab-charts').addEventListener('click', () => turnTo('charts'));
 $('#tab-day').addEventListener('click', () => go({ view: 'day', day: now }));
 $('#tab-month').addEventListener('click', () => go({ view: 'month', month: page }, true));
 $('#new-tab').addEventListener('click', () => newNote());
+$('#today-page').addEventListener('click', openToday);
+$('#open-cards').addEventListener('click', () => rooms.home());
+$('#open-trash').addEventListener('click', () => bin.open());
+$('#open-map').addEventListener('click', () => openMap({ openNote: id => openNote(id), follow: name => followLink(name) }));
+$('#new-book').addEventListener('click', event => askBook(event.currentTarget));
 $('#mini-grow').addEventListener('click', () => go({ view: 'month', month: page }, true));
 $('#mini-back').addEventListener('click', () => turnMini(-1));
 $('#mini-next').addEventListener('click', () => turnMini(1));
 $('#new-note').addEventListener('click', () => newNote());
+$('#new-wall').addEventListener('click', () => newNote([], { kind: 'board' }));
 $('.rail .week').append(...initials());
 
 addEventListener('keydown', event => {
@@ -1143,7 +1259,7 @@ addEventListener('keydown', event => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n') { event.preventDefault(); return box.focus(); }
   if ((event.metaKey || event.ctrlKey) && event.key >= '1' && event.key <= '9') { event.preventDefault(); const place = tabOrder()[event.key - 1]; return place && turnTo(place); }
   if (event.ctrlKey && event.key === 'Tab') { event.preventDefault(); const places = tabOrder(), at = places.indexOf(tabOf(show)); return turnTo(places.at((at + (event.shiftKey ? -1 : 1)) % places.length)); }
-  const busy = event.target.closest?.('input, textarea') || $('#settings').open || $('#find').open || pop || $('.meet');
+  const busy = event.target.closest?.('input, textarea, select, [contenteditable=true]') || $('#settings').open || $('#find').open || pop || $('.meet');
   if (busy || event.metaKey || event.ctrlKey || event.altKey || event.isComposing || event.key.length !== 1 || event.key === ' ') return;
   box.focus();
 });
@@ -1184,7 +1300,15 @@ document.addEventListener('visibilitychange', tomorrow);
 let marked = '';
 const timer = focusTimer({ keep, complete, toast, showChart: () => turnTo('charts'), changed: () => { if (marked !== timer.item()) { marked = timer.item(); redraw(); } } });
 const evening = eveningPage({ now: () => now, keep, toast, chooseWhen, check, drop });
-Object.assign(pages, { day: dayPage(), month: monthPage(), note: notePage(), charts: chartsPage({ now: () => now, openPop, closePop, toast, typeOut, readIn: (typed, day) => readNumber(typed, { now, day, known: planner.allCharts(), eager: true }) }) });
+const shelves = shelf({ root: $('#notes'), openNote, openBook, newNote: book => newNote([], { book }), keep, toast, shown: () => tabOf(show), wallAt: (x, y) => show.view === 'note' && onWall() ? { over: x === undefined ? undefined : wall.over(x, y), take: wall.takeNote } : undefined });
+const drawing = path => openDrawing(path, { toast });
+const beside = besideView({ day: () => show.view === 'day' ? show.day : now, keep, toast, openNote: besideLink, openTag: tag => openFind(tag), openBig: id => { railWay('month'); openNote(id); }, removed: removeNote, redraw: render, acts, more, choose: chooseBeside, drawing });
+$('.rail').append(beside.root);
+const paper = noteView({ id: () => show.note, toast, openNote: followLink, openTag: tag => openFind(tag), removed: removeNote, redraw: render, acts, more, starts: forms.starts, drawing });
+const wall = wallView({ id: () => show.note, toast, openNote, removed: removeNote, acts, more, pickNote, drawing });
+const onWall = () => planner.note(show.note)?.kind === 'board', sheets = { get root() { return (onWall() ? wall : paper).root; }, words: paper.words, update: () => (onWall() ? wall : paper).update(), link: files => (onWall() ? wall : paper).link(files) };
+const ago = time => { const day = dates.toDay(new Date(time)); return day === now ? `Today, ${showTime(new Date(time).toTimeString().slice(0, 5))}` : nameDay(day, now); };
+Object.assign(pages, { day: dayPage(), month: monthPage(), book: bookPage({ id: () => show.book, rows: { make: item => taskRow(item), update: (row, item) => updateRow(row, item, 'when') }, openNote, newNote: (book, kind) => newNote([], { book, kind }), showChart: key => { turnTo('charts'); reach(`k:${key}`); }, removed: removeBook, toast, ago, practise: rooms.beginBook, asBoard, cards: book => { const mine = sets(now).filter(set => set.note.book === book); return { all: mine.reduce((sum, set) => sum + set.all.length, 0), due: mine.reduce((sum, set) => sum + set.due.length, 0) }; } }), note: sheets, charts: chartsPage({ now: () => now, openPop, closePop, toast, typeOut, readIn: (typed, day) => readNumber(typed, { now, day, known: planner.allCharts(), eager: true }) }) });
 
 async function reach(id, from = view) {
   await wait(60);
@@ -1201,20 +1325,23 @@ function showTask(id) {
   go({ view: 'day', day: planner.pageOf(item, now) });
   reach(`i:${id}`);
 }
-new ResizeObserver(slideSlab).observe($('#tabs'));
+new ResizeObserver(() => { slabTab = undefined; slideSlab(); }).observe($('#tabs'));
 const openFind = finder(found => {
   if (found.kind === 'task') return showTask(found.id);
   if (found.kind === 'chart') { turnTo('charts'); return reach(`k:${found.id}`); }
+  if (found.kind === 'book') return openBook(found.id);
+  if (found.kind === 'inside') return backend.openFile(found.path).then(() => toast(`Opened ${short(found.name, 30)}${found.place ? `. Look at ${/^(Page|Slide) /.test(found.place) ? found.place.toLowerCase() : `“${short(found.place, 24)}”`}` : ''}`, 'Show its note', () => openNote(found.note))).catch(problem);
   openNote(found.id);
   if (found.kind === 'file') reach(`f:${found.path}`);
 }, nameOf);
-$('#open-find').addEventListener('click', openFind);
+$('#open-find').addEventListener('click', () => openFind());
 
 for (const panel of document.querySelectorAll('.glass')) light(panel);
 await planner.start();
 planner.roll(now);
-tabs = (planner.settings.tabs ?? []).filter(id => planner.note(id));
-document.documentElement.dataset.theme = lookOf(planner.settings.theme);
+forget();
+tabs = (planner.settings.tabs ?? []).filter(held);
+dress(lookOf(planner.settings.theme));
 settingsPage();
 corner(planner.settings.name);
 render();
@@ -1234,6 +1361,7 @@ $('#lights').addEventListener('click', event => {
   button.blur();
   backend.press(button.value).catch(problem);
 });
+backend.on('notes-trouble', text => toast(text, 'OK', () => {}));
 backend.on('focus-over', () => timer.beat());
 timer.beat();
 document.addEventListener('visibilitychange', () => document.hidden || timer.beat());

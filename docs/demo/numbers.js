@@ -14,7 +14,14 @@ const WATER = { l: 1, litre: 1, litres: 1, liter: 1, liters: 1, ml: .001 };
 const NAMES = { mile: 'miles', mi: 'miles', glass: 'glasses', cup: 'cups', step: 'steps', page: 'pages', kgs: 'kg', kilo: 'kg', kilos: 'kg', time: 'times', lap: 'laps', bottle: 'bottles', lb: 'lbs', '%': '%' };
 const KEPT = ['miles', 'glasses', 'cups', 'steps', 'pages', 'kg', 'times', 'laps', 'bottles', 'lbs', '%'];
 const SMALL = /^(?:on|for|to|of|at|in|a|the|with)\s+/i;
-const AMOUNT = /(?<![\p{L}\d.])(₹|\$|€|£|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)(k(?![\p{L}]))?(?:\s*(₹|€|£|\/-|%|[\p{L}]+))?/iu;
+const AMOUNT = /(₹|\$|€|£|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)(k(?![\p{L}]))?(?:\s*(₹|€|£|\/-|%|[\p{L}]+))?/giu;
+const amountIn = words => {
+  const pattern = new RegExp(AMOUNT);
+  for (let match = pattern.exec(words); match; match = pattern.exec(words)) {
+    if (!/[\p{L}\d.]$/u.test(words.slice(0, match.index))) return match;
+    pattern.lastIndex = match.index + 1;
+  }
+};
 
 const capital = text => text && text[0].toUpperCase() + text.slice(1);
 const isMoney = unit => ['money', '₹', '$', '€', '£'].includes(unit);
@@ -38,7 +45,7 @@ export function readNumber(typed, { now = today(), day = '', known = [], eager =
   const begins = name => words.startsWith(`${name} `);
   const verb = Object.keys(VERBS).find(begins), level = SURE_LEVELS.find(begins);
   const old = known.filter(chart => begins(chart.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0];
-  const found = left.slice(start).match(AMOUNT);
+  const found = amountIn(left.slice(start));
   if (!found || !(verb || level || old || eager)) return;
   let name = verb ?? level ?? old?.name;
   const amountAt = start + found.index;

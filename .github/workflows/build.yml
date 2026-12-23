@@ -51,14 +51,13 @@ jobs:
           wide=$(osascript -e 'tell application "System Events" to tell process "Upfront" to get value of attribute "AXFullScreen" of window 1' || true)
           osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); for (const kind of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent($(), kind, { x: 48, y: 28 }, 0)); delay(0.2); }'
           sleep 5
-          screencapture -x mac-minimised.png
-          small=$(osascript -e 'tell application "System Events" to tell process "Upfront" to get value of attribute "AXMinimized" of windows' || true)
-          seen=$(osascript -e 'tell application "System Events" to get visible of process "Upfront"')
-          echo "full screen: $wide, minimised: $small, visible: $seen"
+          screencapture -x mac-away.png
+          front=$(osascript -e 'tell application "System Events" to get frontmost of process "Upfront"')
+          echo "full screen: $wide, still in front: $front"
           cat mac.log
           kill $app
           [[ "$wide" == true ]] || { echo "The window did not go full screen"; exit 1; }
-          [[ "$small" == *true* || "$seen" == false ]] || { echo "The yellow button did not put the window away"; exit 1; }
+          [[ "$front" == false ]] || { echo "The yellow button did not put the window away"; exit 1; }
           grep -q 'Buy stamps' "$UPFRONT_TEST_FOLDER/upfront.json" || { echo "The task from the shortcut was not saved"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -364,7 +365,7 @@ func TestReminders(t *testing.T) {
 
 func TestStepsLengthsAndChoicesAreKept(t *testing.T) {
 	s, c := open(t)
-	choices := Choices{Rail: "hours", CountAs: "Worked", Goal: 45, Wrapped: "2026-12-22", Focus: Focus{Item: "a", Text: "Project", Goal: 45, Since: 1000, Kept: 500}}
+	choices := Choices{Rail: "hours", CountAs: "Worked", Goal: 45, Wrapped: "2026-12-22", Folded: []string{}, Focus: Focus{Item: "a", Text: "Project", Goal: 45, Since: 1000, Kept: 500}}
 	check(t, s.PutItem(Item{ID: "a", Text: "Project", Day: "2026-12-23", Time: "16:00", Length: 90, Steps: []Step{{ID: "x", Text: "Outline", Done: true}, {ID: "y", Text: "Write"}}}, Item{ID: "b", Text: "Read", Day: "2026-12-23"}))
 	check(t, s.Set(func(settings *Settings) { settings.Choices = choices }))
 	again, _, err := Open(s.Folder, c.now)
@@ -373,7 +374,7 @@ func TestStepsLengthsAndChoicesAreKept(t *testing.T) {
 	if got := data.Items[0]; got.Length != 90 || len(got.Steps) != 2 || !got.Steps[0].Done || got.Steps[1].Text != "Write" {
 		t.Fatalf("%+v", got)
 	}
-	if data.Items[1].Steps == nil || data.Settings.Choices != choices {
+	if data.Items[1].Steps == nil || !reflect.DeepEqual(data.Settings.Choices, choices) {
 		t.Fatalf("%+v", data)
 	}
 	for _, bad := range []Item{{ID: "c", Text: "Long", Day: "2026-12-23", Length: 1441}, {ID: "c", Text: "Back", Day: "2026-12-23", Length: -5}, {ID: "c", Text: "Empty", Day: "2026-12-23", Steps: []Step{{ID: "z"}}}} {
@@ -390,8 +391,8 @@ func TestAFileFromTheSecondVersionStillOpens(t *testing.T) {
 	again, message, err := Open(s.Folder, c.now)
 	check(t, err)
 	data := again.Data()
-	want := Choices{Rail: "month", Quick: true, CountAs: "Studied", Goal: 25}
-	if message != "" || data.Items[0].Repeat != "day 1" || data.Items[0].Steps == nil || len(data.Numbers) != 1 || data.Settings.Remind != -1 || !data.Settings.Stay || data.Settings.Choices != want {
+	want := Choices{Rail: "month", Quick: true, CountAs: "Studied", Goal: 25, Folded: []string{}}
+	if message != "" || data.Items[0].Repeat != "day 1" || data.Items[0].Steps == nil || len(data.Numbers) != 1 || data.Settings.Remind != -1 || !data.Settings.Stay || !reflect.DeepEqual(data.Settings.Choices, want) {
 		t.Fatalf("%q %+v", message, data)
 	}
 }

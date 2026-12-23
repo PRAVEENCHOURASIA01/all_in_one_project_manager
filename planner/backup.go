@@ -13,10 +13,12 @@ import (
 const (
 	keepBackups = 30
 	backupEvery = 5 * time.Minute
+
+	backedPictures = "Upfront pictures"
 )
 
 var dailyShape = regexp.MustCompile(`^Upfront \d{4}-\d{2}-\d{2}\.json$`)
-var backupShape = regexp.MustCompile(`^Upfront (before restore )?\d{4}-\d{2}-\d{2}( \d{6})?\.json$`)
+var backupShape = regexp.MustCompile(`^Upfront (before (?:restore|update) )?\d{4}-\d{2}-\d{2}( \d{6})?\.json$`)
 
 type Backup struct {
 	Path  string    `json:"path"`
@@ -67,6 +69,9 @@ func (s *Store) BackUp(now bool) error {
 			err = errors.Join(err, chosenErr)
 		} else {
 			prune(folder)
+			if err := copyPictures(filepath.Join(s.NotesFolder(), picturesName), filepath.Join(folder, backedPictures), true); err != nil {
+				problem = "Upfront could not copy the pictures of your notes to " + folder + "."
+			}
 		}
 	}
 	s.mu.Lock()
@@ -151,8 +156,11 @@ func (s *Store) Restore(path string) error {
 	if err := write(filepath.Join(own, "Upfront before restore "+s.Now().Format("2006-01-02 150405")+".json"), s.Data()); err != nil {
 		return err
 	}
+	if err := copyPictures(filepath.Join(filepath.Dir(path), backedPictures), filepath.Join(s.NotesFolder(), picturesName), false); err != nil {
+		return err
+	}
 	return s.change(func(current *Data) error {
-		current.Items, current.Notes, current.Numbers = data.Items, data.Notes, data.Numbers
+		current.Items, current.Notes, current.Numbers, current.Books, current.Cards = data.Items, data.Notes, data.Numbers, data.Books, data.Cards
 		return nil
 	})
 }

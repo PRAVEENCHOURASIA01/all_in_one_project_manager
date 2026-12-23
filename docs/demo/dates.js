@@ -111,13 +111,21 @@ function dayRules(now, dayFirst) {
 const hours = (h, half) => half ? h % 12 + (half[0].toLowerCase() === 'p' ? 12 : 0) : h >= 1 && h <= 6 ? h + 12 : h;
 const at = (h, m = 0) => h < 24 && m < 60 ? `${pad(h)}:${pad(m)}` : '';
 const RANGE = '(?:\\b(?:from|at)\\s+|@\\s*)?\\b(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm)?\\s*(?:-|–|to|until|till)\\s*(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm)?\\b';
-const LONG = '(?<!\\b(?:in|every|each)\\s+)(for\\s+)?\\b(?:(half\\s+an?|an?)\\s+hour|(\\d{1,2}(?:\\.\\d+)?)\\s*(?:hours?|hrs?|h)(?:\\s*(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|m))?|(\\d{1,3})\\s*(?:minutes?|mins?))\\b';
+const LONG = '(for\\s+)?\\b(?:(half\\s+an?|an?)\\s+hour|(\\d{1,2}(?:\\.\\d+)?)\\s*(?:hours?|hrs?|h)(?:\\s*(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|m))?|(\\d{1,3})\\s*(?:minutes?|mins?))\\b';
 
 function range(m) {
   if (!m[6] && !(m[2] && m[5]) || m[1] > 23 || m[4] > 23 || (m[2] ?? 0) > 59 || (m[5] ?? 0) > 59 || m[6] && (m[1] > 12 || m[4] > 12)) return;
   const end = hours(+m[4], m[6]) * 60 + +(m[5] ?? 0), same = hours(+m[1], m[3] ?? m[6]) * 60 + +(m[2] ?? 0);
   const start = m[3] || !m[6] || same < end ? same : (same + 720) % 1440, length = (end - start + 1440) % 1440;
   if (length && length <= 960) return { time: at(Math.floor(start / 60), start % 60), length };
+}
+
+function lasting(words) {
+  const pattern = new RegExp(LONG, 'gi');
+  for (let match = pattern.exec(words); match; match = pattern.exec(words)) {
+    if (!/\b(?:in|every|each)\s+$/i.test(words.slice(0, match.index))) return match;
+    pattern.lastIndex = match.index + 1;
+  }
 }
 
 function long(m, timed) {
@@ -156,7 +164,7 @@ export function read(typed, { now = new Date(), day: chosen = '', dayFirst = !/^
     time = match ? mean(match) : '';
     if (time) { cut(match); break; }
   }
-  const lasts = !length && find(LONG);
+  const lasts = !length && lasting(left.replaceAll('\0', ' '));
   if (lasts && (length = long(lasts, time))) cut(lasts);
   if (!day && !time && !length) return nothing;
   const text = left.replace(/\0+/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/^[\s,.:-]+|[\s,:-]+$/g, '');

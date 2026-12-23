@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -43,7 +44,10 @@ type Planner struct {
 	testing bool
 	from    string
 	full    atomic.Bool
-	next    atomic.Value
+	closing atomic.Bool
+	filing  chan struct{}
+	saved   string
+	given   sync.Map
 }
 
 type Start struct {
@@ -79,6 +83,7 @@ func (p *Planner) Put(kind string, values json.RawMessage) error {
 		if err := json.Unmarshal(values, &notes); err != nil {
 			return err
 		}
+		defer p.fileSoon()
 		return explain(p.store.PutNote(notes...))
 	case "numbers":
 		var numbers []planner.Number
@@ -86,6 +91,19 @@ func (p *Planner) Put(kind string, values json.RawMessage) error {
 			return err
 		}
 		return explain(p.store.PutNumber(numbers...))
+	case "books":
+		var books []planner.Book
+		if err := json.Unmarshal(values, &books); err != nil {
+			return err
+		}
+		defer p.fileSoon()
+		return explain(p.store.PutBook(books...))
+	case "cards":
+		var cards []planner.Card
+		if err := json.Unmarshal(values, &cards); err != nil {
+			return err
+		}
+		return explain(p.store.PutCard(cards...))
 	}
 	return errors.New("unknown kind " + kind)
 }
@@ -95,9 +113,15 @@ func (p *Planner) Remove(kind string, ids []string) error {
 	case "items":
 		return explain(p.store.RemoveItem(ids...))
 	case "notes":
+		defer p.fileSoon()
 		return explain(p.store.RemoveNote(ids...))
 	case "numbers":
 		return explain(p.store.RemoveNumber(ids...))
+	case "books":
+		defer p.fileSoon()
+		return explain(p.store.RemoveBook(ids...))
+	case "cards":
+		return explain(p.store.RemoveCard(ids...))
 	}
 	return errors.New("unknown kind " + kind)
 }
@@ -128,6 +152,10 @@ func (p *Planner) SetChoices(choices planner.Choices) error {
 
 func (p *Planner) SetTheme(theme string) error {
 	return explain(p.store.Set(func(s *planner.Settings) { s.Theme = theme }))
+}
+
+func (p *Planner) SetBackground(background planner.Background) error {
+	return explain(p.store.SetBackground(background))
 }
 
 func (p *Planner) SetName(name string) error {
@@ -171,7 +199,15 @@ func allowWebView() {
 func (p *Planner) ChooseFiles() ([]planner.File, error) {
 	dialog := p.app.Dialog.OpenFile().CanChooseFiles(true).SetTitle("Choose files to link").AttachToWindow(p.main)
 	paths, err := dialog.PromptForMultipleSelection()
-	return planner.Describe(paths), err
+	return p.give(paths), err
+}
+
+func (p *Planner) give(paths []string) []planner.File {
+	files := planner.Describe(paths)
+	for _, file := range files {
+		p.given.Store(file.Path, true)
+	}
+	return files
 }
 
 func (p *Planner) FindFile(name string) ([]planner.File, error) {
@@ -231,11 +267,13 @@ func (p *Planner) Restore(path string) error {
 		return explain(err)
 	}
 	p.app.Event.Emit("restored")
+	p.fileSoon()
 	return nil
 }
 
 func explain(err error) error {
 	var system *fs.PathError
+	var moved *os.LinkError
 	switch {
 	case err == nil:
 		return nil
@@ -243,18 +281,24 @@ func explain(err error) error {
 		return errors.New("Upfront isn't allowed to write there. Choose another folder, or allow it in your computer's privacy settings.")
 	case errors.As(err, &system):
 		return errors.New("That could not be saved: " + system.Err.Error() + ".")
+	case errors.As(err, &moved):
+		return errors.New("That could not be saved: " + moved.Err.Error() + ".")
 	}
 	return err
 }
 
-func page(path, theme string, dark bool) string {
+func page(path, theme string, dark bool, background planner.Background) string {
 	if theme == "auto" || theme == "" {
 		theme = "daylight"
 		if dark {
 			theme = "night"
 		}
 	}
-	return path + "?theme=" + url.QueryEscape(theme) + "&system=" + goruntime.GOOS
+	address := path + "?theme=" + url.QueryEscape(theme) + "&system=" + goruntime.GOOS
+	if background.Kind != "" {
+		address += "&shades=" + url.QueryEscape(strings.Join(background.Shades, ","))
+	}
+	return address
 }
 
 func main() {
@@ -273,7 +317,7 @@ func main() {
 		log.Fatal(err)
 	}
 	files, _ := fs.Sub(assets, "frontend")
-	p := &Planner{store: store, message: message, testing: testing}
+	p := &Planner{store: store, message: message, testing: testing, filing: make(chan struct{}, 1)}
 	id := "io.github.praveenchourasia01.upfront"
 	if testing {
 		id += ".test-" + filepath.Base(folder)
@@ -284,21 +328,25 @@ func main() {
 		Icon:        icon,
 		LogLevel:    slog.LevelWarn,
 		Services:    []application.Service{application.NewService(p)},
-		Assets:      application.AssetOptions{Handler: application.BundledAssetFileServer(files), DisableLogging: true},
+		Assets:      application.AssetOptions{Handler: p.serve(application.BundledAssetFileServer(files)), DisableLogging: true},
 		Linux:       application.LinuxOptions{ApplicationID: id, ProgramName: "upfront"},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               id,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { p.show() },
 		},
-		OnShutdown: func() { p.store.BackUp(true) },
+		OnShutdown: func() {
+			p.store.FileNotes()
+			p.store.BackUp(true)
+		},
 	})
 	settings := store.Data().Settings
-	p.open(settings.Theme)
+	p.open(settings.Theme, settings.Background)
 	p.showTray(settings.Stay)
 	go p.remind()
 	go func() {
 		for range time.Tick(time.Minute) {
 			p.store.BackUp(false)
+			p.gather()
 		}
 	}()
 	if err := p.app.Run(); err != nil {
@@ -306,11 +354,16 @@ func main() {
 	}
 }
 
-func (p *Planner) open(theme string) {
+func (p *Planner) open(theme string, background planner.Background) {
 	dark := p.app.Env.IsDarkMode()
 	colour := application.NewRGB(238, 240, 250)
 	if slices.Contains([]string{"night", "lagoon", "plum"}, theme) || dark && theme == "auto" {
 		colour = application.NewRGB(14, 16, 26)
+	}
+	if background.Kind != "" {
+		var red, green, blue uint8
+		fmt.Sscanf(background.Shades[0], "#%02x%02x%02x", &red, &green, &blue)
+		colour = application.NewRGB(red, green, blue)
 	}
 	p.main = p.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
@@ -319,13 +372,13 @@ func (p *Planner) open(theme string) {
 		Height:           760,
 		MinWidth:         900,
 		MinHeight:        560,
-		URL:              page("/", theme, dark),
+		URL:              page("/", theme, dark, background),
 		BackgroundColour: colour,
 		EnableFileDrop:   true,
 		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
 	})
 	p.main.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if p.leaveFull("close") {
+		if p.leaveFull() {
 			event.Cancel()
 		} else if p.store.Data().Settings.Stay {
 			event.Cancel()
@@ -337,14 +390,16 @@ func (p *Planner) open(theme string) {
 	p.watchScreen()
 	p.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		p.fit()
+		go p.keepFiling()
 		go func() {
 			if err := p.listen(p.store.Data().Settings.Quick); err != nil {
 				p.app.Logger.Warn("no quick add", "reason", err)
 			}
 		}()
 	})
+	p.main.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) { go p.gather() })
 	p.main.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
-		if files := planner.Describe(event.Context().DroppedFiles()); len(files) > 0 {
+		if files := p.give(event.Context().DroppedFiles()); len(files) > 0 {
 			p.app.Event.Emit("dropped", files)
 		}
 	})
