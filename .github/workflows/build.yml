@@ -91,16 +91,19 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw "The installer failed with $($setup.ExitCode)" }
           $folder = Join-Path $env:LOCALAPPDATA 'Programs\Upfront'
           $app = Start-Process (Join-Path $folder 'Upfront.exe') -PassThru
-          Start-Sleep 15
-          $app.Refresh()
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
-          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
-          $image.Save((Join-Path $pwd 'windows.png'))
-          $drawn = 0
-          for ($x = 0; $x -lt $image.Width; $x += 2) { for ($y = 0; $y -lt $image.Height; $y += 2) { $c = $image.GetPixel($x, $y); if ([Math]::Abs($c.R - 184) -lt 20 -and [Math]::Abs($c.G - 57) -lt 35 -and [Math]::Abs($c.B - 23) -lt 40) { $drawn++ } } }
-          Write-Output "Welcome box: $drawn"
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          do {
+            Start-Sleep 3
+            $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+            [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+            $image.Save((Join-Path $pwd 'windows.png'))
+            $drawn = 0
+            for ($x = 0; $x -lt $image.Width; $x += 2) { for ($y = 0; $y -lt $image.Height; $y += 2) { $c = $image.GetPixel($x, $y); if ([Math]::Abs($c.R - 184) -lt 20 -and [Math]::Abs($c.G - 57) -lt 35 -and [Math]::Abs($c.B - 23) -lt 40) { $drawn++ } } }
+            $app.Refresh()
+            Write-Output "After $([int]$clock.Elapsed.TotalSeconds)s: box $drawn, title '$($app.MainWindowTitle)', stopped $($app.HasExited), web view parts $(@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count)"
+          } while ($drawn -lt 500 -and -not $app.HasExited -and $clock.Elapsed.TotalSeconds -lt 90)
           if ($drawn -lt 500) { throw 'The welcome box did not appear' }
           if ($app.HasExited -or $app.MainWindowTitle -ne 'Upfront') { throw 'The window did not open' }
           Stop-Process -Id $app.Id
