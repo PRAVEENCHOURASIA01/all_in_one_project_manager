@@ -152,7 +152,7 @@ func (s *Store) Restore(path string) error {
 		return err
 	}
 	return s.change(func(current *Data) error {
-		current.Items, current.Notes = data.Items, data.Notes
+		current.Items, current.Notes, current.Numbers = data.Items, data.Notes, data.Numbers
 		return nil
 	})
 }

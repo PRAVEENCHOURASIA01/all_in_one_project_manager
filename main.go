@@ -14,11 +14,13 @@ import (
 	goruntime "runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/planner"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 //go:embed all:frontend
@@ -33,6 +35,9 @@ type Planner struct {
 	app     *application.App
 	store   *planner.Store
 	main    *application.WebviewWindow
+	alerts  *notifications.NotificationService
+	tray    *application.SystemTray
+	asked   sync.Once
 	message string
 	testing bool
 }
@@ -52,32 +57,55 @@ func (p *Planner) Load() Start {
 	return Start{p.store.Data(), goruntime.GOOS, p.message, on}
 }
 
-func (p *Planner) Put(kind string, value json.RawMessage) error {
+func (p *Planner) Put(kind string, values json.RawMessage) error {
 	switch kind {
 	case "items":
-		var item planner.Item
-		if err := json.Unmarshal(value, &item); err != nil {
+		var items []planner.Item
+		if err := json.Unmarshal(values, &items); err != nil {
 			return err
 		}
-		return explain(p.store.PutItem(item))
+		if slices.ContainsFunc(items, func(i planner.Item) bool { return i.Time != "" && i.Done == "" }) {
+			go p.askToRemind()
+		}
+		return explain(p.store.PutItem(items...))
 	case "notes":
-		var note planner.Note
-		if err := json.Unmarshal(value, &note); err != nil {
+		var notes []planner.Note
+		if err := json.Unmarshal(values, &notes); err != nil {
 			return err
 		}
-		return explain(p.store.PutNote(note))
+		return explain(p.store.PutNote(notes...))
+	case "numbers":
+		var numbers []planner.Number
+		if err := json.Unmarshal(values, &numbers); err != nil {
+			return err
+		}
+		return explain(p.store.PutNumber(numbers...))
 	}
 	return errors.New("unknown kind " + kind)
 }
 
-func (p *Planner) Remove(kind, id string) error {
+func (p *Planner) Remove(kind string, ids []string) error {
 	switch kind {
 	case "items":
-		return explain(p.store.RemoveItem(id))
+		return explain(p.store.RemoveItem(ids...))
 	case "notes":
-		return explain(p.store.RemoveNote(id))
+		return explain(p.store.RemoveNote(ids...))
+	case "numbers":
+		return explain(p.store.RemoveNumber(ids...))
 	}
 	return errors.New("unknown kind " + kind)
+}
+
+func (p *Planner) SetReminders(minutes int, stay, hinted bool) error {
+	err := p.store.Set(func(s *planner.Settings) { s.Remind, s.Stay, s.Hinted = minutes, stay, hinted })
+	if err == nil {
+		p.showTray(stay)
+	}
+	return explain(err)
+}
+
+func (p *Planner) RemindAgain(id string, minutes int) {
+	p.store.RemindAgain(id, time.Now().Add(time.Duration(minutes)*time.Minute))
 }
 
 func (p *Planner) SetTheme(theme string) error {
@@ -239,19 +267,17 @@ func main() {
 		LogLevel:    slog.LevelWarn,
 		Services:    []application.Service{application.NewService(p)},
 		Assets:      application.AssetOptions{Handler: application.BundledAssetFileServer(files), DisableLogging: true},
-		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		Linux:       application.LinuxOptions{ApplicationID: id, ProgramName: "upfront"},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: id,
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				p.main.Show()
-				p.main.UnMinimise()
-				p.main.Focus()
-			},
+			UniqueID:               id,
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) { p.show() },
 		},
 		OnShutdown: func() { p.store.BackUp(true) },
 	})
-	p.open(store.Data().Settings.Theme)
+	settings := store.Data().Settings
+	p.open(settings.Theme)
+	p.showTray(settings.Stay)
+	go p.remind()
 	go func() {
 		for range time.Tick(time.Minute) {
 			p.store.BackUp(false)
@@ -279,6 +305,14 @@ func (p *Planner) open(theme string) {
 		BackgroundColour: colour,
 		EnableFileDrop:   true,
 		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
+	})
+	p.main.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		if p.store.Data().Settings.Stay {
+			event.Cancel()
+			p.main.Hide()
+		} else if goruntime.GOOS == "darwin" {
+			p.app.Quit()
+		}
 	})
 	p.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { p.fit() })
 	p.main.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {

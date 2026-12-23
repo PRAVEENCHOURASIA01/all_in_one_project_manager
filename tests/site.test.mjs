@@ -12,7 +12,7 @@ test('the demo on the website uses the same files as the app', () => {
 
 test('the demo answers everything the app asks for', () => {
   const names = text => [...text.matchAll(/^export const (.+);$/gm)].flatMap(line => [...line[1].matchAll(/(?:^|, )(\w+) = /g)].map(match => match[1])).sort();
-  const asked = new Set([...(read('frontend/app.js') + read('frontend/planner.js')).matchAll(/\bbackend\.(\w+)/g)].map(match => match[1]));
+  const asked = new Set([...readdirSync(new URL('../frontend', import.meta.url)).filter(name => name.endsWith('.js')).map(name => read(`frontend/${name}`)).join('\n').matchAll(/\bbackend\.(\w+)/g)].map(match => match[1]));
   const given = names(read('docs/demo/backend.js'));
   for (const name of asked) if (name !== 'js') assert.ok(given.includes(name), `${name} is missing`);
 });

@@ -31,7 +31,7 @@ export function open(system) {
   screen.replaceChildren(app);
   fit();
   const mine = ++run;
-  caption.textContent = small.matches ? 'Your tasks, calendar and notes in one window' : '';
+  caption.textContent = small.matches ? 'Your tasks, calendar, charts and notes in one window' : '';
   if (small.matches && !still.matches) app.addEventListener('load', () => tour(mine, system), { once: true });
 }
 
@@ -65,12 +65,15 @@ async function tour(mine, system) {
     say('Type it the way you’d say it');
     show('#add', 470);
     await step(1100);
-    const box = look('#box'), words = 'Submit report Friday 5pm';
-    for (let i = 1; i <= words.length; i++) {
-      box.value = words.slice(0, i);
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-      await step(48);
-    }
+    const type = async words => {
+      const box = look('#box');
+      for (let i = 1; i <= words.length; i++) {
+        box.value = words.slice(0, i);
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        await step(48);
+      }
+    };
+    await type('Submit report Friday 5pm');
     await step(1500);
     say('It flies to the right day');
     show('', 0);
@@ -90,6 +93,16 @@ async function tour(mine, system) {
     await step(950);
     await press(look('#tab-month'));
     await step(2300);
+    say('Type a number, get a chart');
+    await press(look('#tab-charts'));
+    show('main', 640);
+    await step(900);
+    await type('spent 450 food');
+    await step(700);
+    look('#add').requestSubmit();
+    await step(2600);
+    show('', 0);
+    await step(950);
     say('Keep files with your notes');
     await press(look('#open-notes .tab button'));
     show('main', 500);

@@ -14,12 +14,24 @@ import (
 )
 
 type Item struct {
-	ID    string  `json:"id"`
-	Text  string  `json:"text"`
-	Day   string  `json:"day"`
-	Time  string  `json:"time"`
-	Done  string  `json:"done"`
-	Order float64 `json:"order"`
+	ID     string  `json:"id"`
+	Text   string  `json:"text"`
+	Day    string  `json:"day"`
+	Time   string  `json:"time"`
+	Done   string  `json:"done"`
+	Order  float64 `json:"order"`
+	Repeat string  `json:"repeat"`
+	Next   string  `json:"next"`
+}
+
+type Number struct {
+	ID     string  `json:"id"`
+	Name   string  `json:"name"`
+	Unit   string  `json:"unit"`
+	Amount float64 `json:"amount"`
+	About  string  `json:"about"`
+	Day    string  `json:"day"`
+	At     int64   `json:"at"`
 }
 
 type File struct {
@@ -42,21 +54,26 @@ type Settings struct {
 	Tabs         []string `json:"tabs"`
 	BackupFolder string   `json:"backupFolder"`
 	Welcomed     bool     `json:"welcomed"`
+	Remind       int      `json:"remind"`
+	Stay         bool     `json:"stay"`
+	Hinted       bool     `json:"hinted"`
 }
 
 type Data struct {
 	Version  int      `json:"version"`
 	Items    []Item   `json:"items"`
 	Notes    []Note   `json:"notes"`
+	Numbers  []Number `json:"numbers"`
 	Settings Settings `json:"settings"`
 }
 
 const (
 	fileName = "upfront.json"
-	version  = 1
+	version  = 2
 )
 
 var timeShape = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+var repeatShape = regexp.MustCompile(`^(day [1-9]\d{0,2}|week [1-9]\d? [0-6](,[0-6]){0,6}|month [1-9]\d? ([1-9]|[12]\d|3[01])|year [1-9]\d? (0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))$`)
 
 type Store struct {
 	Folder string
@@ -68,10 +85,12 @@ type Store struct {
 	lastBackup time.Time
 	backing    sync.Mutex
 	problem    string
+	told       map[string]bool
+	later      map[string]time.Time
 }
 
 func empty() Data {
-	return Data{Version: version, Items: []Item{}, Notes: []Note{}, Settings: Settings{Theme: "auto", Tabs: []string{}}}
+	return Data{Version: version, Items: []Item{}, Notes: []Note{}, Numbers: []Number{}, Settings: Settings{Theme: "auto", Tabs: []string{}, Remind: 10}}
 }
 
 func Open(folder string, now func() time.Time) (*Store, string, error) {
@@ -124,6 +143,10 @@ func read(path string) (Data, error) {
 	if data.Notes == nil {
 		data.Notes = []Note{}
 	}
+	if data.Numbers == nil {
+		data.Numbers = []Number{}
+	}
+	data.Version = version
 	return data, nil
 }
 
@@ -158,6 +181,7 @@ func (s *Store) copyData() Data {
 	data := s.data
 	data.Items = slices.Clone(data.Items)
 	data.Notes = slices.Clone(data.Notes)
+	data.Numbers = slices.Clone(data.Numbers)
 	return data
 }
 
@@ -184,31 +208,59 @@ func (s *Store) change(edit func(*Data) error) error {
 	return nil
 }
 
-func (s *Store) PutItem(item Item) error {
-	if item.ID == "" || item.Text == "" {
-		return errors.New("this task is not complete")
-	}
-	if _, err := time.Parse(time.DateOnly, item.Day); err != nil {
-		return fmt.Errorf("%q is not a day", item.Day)
-	}
-	if item.Time != "" && !timeShape.MatchString(item.Time) {
-		return fmt.Errorf("%q is not a time", item.Time)
+func (s *Store) PutItem(items ...Item) error {
+	for _, item := range items {
+		if item.ID == "" || item.Text == "" {
+			return errors.New("this task is not complete")
+		}
+		if _, err := time.Parse(time.DateOnly, item.Day); err != nil {
+			return fmt.Errorf("%q is not a day", item.Day)
+		}
+		if item.Time != "" && !timeShape.MatchString(item.Time) {
+			return fmt.Errorf("%q is not a time", item.Time)
+		}
+		if item.Repeat != "" && !repeatShape.MatchString(item.Repeat) {
+			return fmt.Errorf("%q is not a way to repeat", item.Repeat)
+		}
 	}
 	return s.change(func(data *Data) error {
-		data.Items = put(data.Items, item, func(i Item) string { return i.ID })
+		for _, item := range items {
+			data.Items = put(data.Items, item, func(i Item) string { return i.ID })
+		}
 		return nil
 	})
 }
 
-func (s *Store) PutNote(note Note) error {
-	if note.ID == "" {
-		return errors.New("this note is not complete")
-	}
-	if note.Files == nil {
-		note.Files = []File{}
+func (s *Store) PutNote(notes ...Note) error {
+	for i := range notes {
+		if notes[i].ID == "" {
+			return errors.New("this note is not complete")
+		}
+		if notes[i].Files == nil {
+			notes[i].Files = []File{}
+		}
 	}
 	return s.change(func(data *Data) error {
-		data.Notes = put(data.Notes, note, func(n Note) string { return n.ID })
+		for _, note := range notes {
+			data.Notes = put(data.Notes, note, func(n Note) string { return n.ID })
+		}
+		return nil
+	})
+}
+
+func (s *Store) PutNumber(numbers ...Number) error {
+	for _, number := range numbers {
+		if number.ID == "" || number.Name == "" {
+			return errors.New("this number is not complete")
+		}
+		if _, err := time.Parse(time.DateOnly, number.Day); err != nil {
+			return fmt.Errorf("%q is not a day", number.Day)
+		}
+	}
+	return s.change(func(data *Data) error {
+		for _, number := range numbers {
+			data.Numbers = put(data.Numbers, number, func(n Number) string { return n.ID })
+		}
 		return nil
 	})
 }
@@ -222,16 +274,23 @@ func put[T any](list []T, value T, id func(T) string) []T {
 	return list
 }
 
-func (s *Store) RemoveItem(id string) error {
+func (s *Store) RemoveItem(ids ...string) error {
 	return s.change(func(data *Data) error {
-		data.Items = slices.DeleteFunc(data.Items, func(i Item) bool { return i.ID == id })
+		data.Items = slices.DeleteFunc(data.Items, func(i Item) bool { return slices.Contains(ids, i.ID) })
 		return nil
 	})
 }
 
-func (s *Store) RemoveNote(id string) error {
+func (s *Store) RemoveNote(ids ...string) error {
 	return s.change(func(data *Data) error {
-		data.Notes = slices.DeleteFunc(data.Notes, func(n Note) bool { return n.ID == id })
+		data.Notes = slices.DeleteFunc(data.Notes, func(n Note) bool { return slices.Contains(ids, n.ID) })
+		return nil
+	})
+}
+
+func (s *Store) RemoveNumber(ids ...string) error {
+	return s.change(func(data *Data) error {
+		data.Numbers = slices.DeleteFunc(data.Numbers, func(n Number) bool { return slices.Contains(ids, n.ID) })
 		return nil
 	})
 }

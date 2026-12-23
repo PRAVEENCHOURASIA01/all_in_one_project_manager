@@ -41,6 +41,9 @@ VIAddVersionKey "FileVersion" "${VERSION}"
   Pop $0
   ${If} $0 == 0
     Sleep 1500
+    nsExec::Exec 'taskkill /F /IM Upfront.exe'
+    Pop $0
+    Sleep 500
   ${EndIf}
 !macroend
 
@@ -102,4 +105,9 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Upfront.lnk"
   Delete "$DESKTOP\Upfront.lnk"
   DeleteRegKey HKCU "${UNINSTALL}"
+  ReadRegStr $0 HKCU "Software\Classes\AppUserModelId\Upfront" "CustomActivator"
+  ${If} $0 != ""
+    DeleteRegKey HKCU "Software\Classes\CLSID\$0"
+  ${EndIf}
+  DeleteRegKey HKCU "Software\Classes\AppUserModelId\Upfront"
 SectionEnd

@@ -39,7 +39,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-      - run: go test ./planner && node --test tests/dates.test.mjs tests/planner.test.mjs
+      - run: go test ./planner && node --test tests/dates.test.mjs tests/planner.test.mjs tests/repeat.test.mjs tests/numbers.test.mjs
       - name: Build the installer
         run: |
           export PATH="$PATH:/c/Program Files (x86)/NSIS"
@@ -67,13 +67,40 @@ jobs:
           if ($app.HasExited -or $app.MainWindowTitle -ne 'Upfront') { throw 'The window did not open' }
           Stop-Process -Id $app.Id
           Start-Sleep 2
+          function Save-Screen($file) {
+            $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+            [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+            $image.Save((Join-Path $pwd $file))
+          }
+          $env:UPFRONT_TEST_FOLDER = Join-Path $env:RUNNER_TEMP sample
+          $due = [long](node tests/sample.mjs $env:UPFRONT_TEST_FOLDER)
+          $app = Start-Process (Join-Path $folder 'Upfront.exe') -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          if ($app.MainWindowTitle -ne 'Upfront') { throw 'The window did not open with the sample data' }
+          Save-Screen 'windows-sample.png'
+          $app.CloseMainWindow()
+          Start-Sleep 3
+          $app.Refresh()
+          if ($app.HasExited) { throw 'Closing the window stopped the reminders' }
+          if ($app.MainWindowTitle -eq 'Upfront') { throw 'The window did not close' }
+          while ([DateTimeOffset]::Now.ToUnixTimeSeconds() -lt $due + 8) { Start-Sleep 1 }
+          Save-Screen 'windows-reminder.png'
+          if ($app.HasExited) { throw 'The app stopped while it was hidden' }
+          Start-Process (Join-Path $folder 'Upfront.exe')
+          Start-Sleep 5
+          $app.Refresh()
+          Save-Screen 'windows-back.png'
+          if ($app.MainWindowTitle -ne 'Upfront') { throw 'Opening it again did not bring the window back' }
+          Stop-Process -Id $app.Id
+          Start-Sleep 2
           Start-Process (Join-Path $folder 'Uninstall.exe') -ArgumentList '/S', "_?=$folder" -Wait
           if (Test-Path (Join-Path $folder 'Upfront.exe')) { throw 'The uninstaller left the app behind' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: picture-windows
-          path: windows.png
+          path: windows*.png
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -86,7 +113,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libfuse2t64 desktop-file-utils file xvfb x11-utils imagemagick dbus-x11
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libfuse2t64 desktop-file-utils file xvfb x11-utils imagemagick dbus-x11 openbox wmctrl
       - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
       - run: desktop-file-validate build/linux/upfront.desktop
       - run: go vet . ./planner && go test ./planner && node --test tests/*.mjs
@@ -108,9 +135,33 @@ jobs:
           cat "$1.log"
           exit $found
           END
+          cat > "$RUNNER_TEMP/close.sh" <<'END'
+          openbox &
+          sleep 1
+          export UPFRONT_TEST_FOLDER="$RUNNER_TEMP/sample"
+          due=$(node tests/sample.mjs "$UPFRONT_TEST_FOLDER")
+          /usr/bin/upfront > sample.log 2>&1 &
+          app=$!
+          sleep 12
+          import -window root sample.png
+          wmctrl -l | grep Upfront || { cat sample.log; echo "The window did not open with the sample data"; exit 1; }
+          wmctrl -c Upfront
+          sleep 3
+          kill -0 $app || { cat sample.log; echo "Closing the window stopped the reminders"; exit 1; }
+          wmctrl -l | grep Upfront && { echo "The window did not close"; exit 1; }
+          while [ "$(date +%s)" -lt $((due + 8)) ]; do sleep 1; done
+          kill -0 $app || { cat sample.log; echo "The app stopped while it was hidden"; exit 1; }
+          /usr/bin/upfront &
+          sleep 5
+          import -window root back.png
+          wmctrl -l | grep Upfront || { cat sample.log; echo "Opening it again did not bring the window back"; exit 1; }
+          cat sample.log
+          kill $app
+          END
           failed=0
           dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" bash "$RUNNER_TEMP/open.sh" deb /usr/bin/upfront || failed=1
           dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" bash "$RUNNER_TEMP/open.sh" appimage "$PWD/out/Upfront-Linux.AppImage" || failed=1
+          dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" bash "$RUNNER_TEMP/close.sh" || failed=1
           exit $failed
       - uses: actions/upload-artifact@v4
         if: always()

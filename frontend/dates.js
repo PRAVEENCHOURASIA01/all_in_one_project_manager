@@ -49,12 +49,12 @@ export function addMonths(month, count) {
   return toDay(new Date(y, m - 1 + count, 1)).slice(0, 7);
 }
 
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+export const DAY_WORDS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const NUMBERS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-const LONG_DAY = 'sunday|monday|tuesday|wednesday|thursday|friday|saturday';
-const SHORT_DAY = 'sun|mon|tues?|wed|thur?s?|fri|sat';
-const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+export const LONG_DAY = 'sunday|monday|tuesday|wednesday|thursday|friday|saturday';
+export const SHORT_DAY = 'sun|mon|tues?|wed|thur?s?|fri|sat';
+export const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 const LEAD = '(?:\\b(?:on|by|due|before)\\s+)?';
 const TIME_NEXT = '(?=\\s*(?:$|[,.!]|(?:at\\s+)?\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)\\b|at\\s+\\d|\\d{1,2}:\\d\\d|noon\\b|morning\\b|evening\\b))';
 
@@ -63,8 +63,8 @@ function dayRules(now, dayFirst) {
   const on = (y, m, d) => { const date = new Date(y, m, d); return date.getMonth() === m && date.getDate() === d ? toDay(date) : ''; };
   const soon = (m, d) => { const day = on(from.getFullYear(), m, d); return day && day < now ? on(from.getFullYear() + 1, m, d) : day; };
   const month = word => MONTHS.indexOf(word.slice(0, 3).toLowerCase());
-  const next = word => { const ahead = (DAYS.indexOf(word.slice(0, 3).toLowerCase()) - from.getDay() + 7) % 7; return addDays(now, ahead || 7); };
-  const nextWeek = word => { const monday = addDays(now, 7 - (from.getDay() + 6) % 7); return addDays(monday, (DAYS.indexOf(word.slice(0, 3).toLowerCase()) + 6) % 7); };
+  const next = word => { const ahead = (DAY_WORDS.indexOf(word.slice(0, 3).toLowerCase()) - from.getDay() + 7) % 7; return addDays(now, ahead || 7); };
+  const nextWeek = word => { const monday = addDays(now, 7 - (from.getDay() + 6) % 7); return addDays(monday, (DAY_WORDS.indexOf(word.slice(0, 3).toLowerCase()) + 6) % 7); };
   const year = text => text ? Number(text.length === 2 ? '20' + text : text) : 0;
   const numbers = (a, b, y) => { const [d, m] = dayFirst || a > 12 ? [a, b] : [b, a]; return y ? on(year(y), m - 1, +d) : soon(m - 1, +d); };
   return [
@@ -112,7 +112,7 @@ const TIMES = [
 
 export function read(typed, { now = new Date(), day: chosen = '', dayFirst = !/^en-(us|ph|bz)$/i.test(language) } = {}) {
   const current = toDay(now);
-  const nothing = { text: typed.trim().replace(/\s+/g, ' '), day: chosen || current, time: '', marks: [] };
+  const nothing = { text: typed.trim().replace(/\s+/g, ' '), day: chosen || current, time: '', marks: [], sure: false };
   const marks = [];
   let day = '', time = '', left = typed;
   const cut = (match, keep) => {
@@ -133,9 +133,10 @@ export function read(typed, { now = new Date(), day: chosen = '', dayFirst = !/^
   if (!day && !time) return nothing;
   const text = left.replace(/\0+/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/^[\s,.:-]+|[\s,:-]+$/g, '');
   if (!text) return nothing;
+  const sure = !!day;
   if (!day) {
     day = chosen || current;
     if (day === current && time <= `${pad(now.getHours())}:${pad(now.getMinutes())}`) day = addDays(current, 1);
   }
-  return { text, day, time, marks: marks.sort((a, b) => a[0] - b[0]) };
+  return { text, day, time, sure, marks: marks.sort((a, b) => a[0] - b[0]) };
 }

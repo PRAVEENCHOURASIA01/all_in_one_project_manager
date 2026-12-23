@@ -12,10 +12,12 @@ const inTurn = work => { const turn = line.then(work); line = turn.catch(() => {
 
 export const load = () => ask('Load');
 export const put = (kind, value) => { const copy = structuredClone(value); return inTurn(() => ask('Put', kind, copy)); };
-export const remove = (kind, id) => inTurn(() => ask('Remove', kind, id));
+export const remove = (kind, ids) => inTurn(() => ask('Remove', kind, ids));
 export const setTheme = theme => ask('SetTheme', theme);
 export const setName = name => ask('SetName', name);
 export const setTabs = tabs => inTurn(() => ask('SetTabs', tabs));
+export const setReminders = (minutes, stay, hinted) => inTurn(() => ask('SetReminders', minutes, stay, hinted));
+export const remindAgain = (id, minutes) => ask('RemindAgain', id, minutes);
 export const setAutostart = on => ask('SetAutostart', on);
 export const chooseFiles = () => ask('ChooseFiles');
 export const findFile = name => ask('FindFile', name);

@@ -1,9 +1,13 @@
 # Upfront
 
-Your tasks, calendar and notes in one window. Free, works offline, and keeps everything on your computer.
+Your tasks, reminders, calendar, charts and notes in one window. Free, works offline, and keeps everything on your computer.
 
 - Type "Submit report Friday 5pm" and Upfront works out the day and time.
-- To do, calendar and notes sit in tabs at the top.
+- Type "Gym every Monday 7am" and it comes back every week.
+- Tasks with a time remind you before they start.
+- Type "spent 450 food" or "studied 3h" and a chart draws itself.
+- Search every task, note, linked file and chart with Cmd+F or Ctrl+F.
+- To do, calendar, charts and notes sit in tabs at the top.
 - Drag a task onto a day to move it.
 - Link files to a note. The files stay where they are.
 - Seven looks, and a backup every day you use it.

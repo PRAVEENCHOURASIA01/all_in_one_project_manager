@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upfront: see your whole day in one place</title>
-<meta name="description" content="A free planner for Mac, Windows and Linux. Your tasks, calendar and notes in one window, with no account and no internet needed.">
+<meta name="description" content="A free planner for Mac, Windows and Linux. Your tasks, reminders, calendar, charts and notes in one window, with no account and no internet needed.">
 <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111218" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
@@ -34,6 +34,10 @@
   <symbol id="list" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.7 12.2 2.3 2.3 4.3-4.8"/></symbol>
   <symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  <symbol id="repeat" viewBox="0 0 24 24"><path d="M5 11.5V11a4 4 0 0 1 4-4h9.5M15.5 4l3 3-3 3M19 12.5v.5a4 4 0 0 1-4 4H5.5M8.5 20l-3-3 3-3"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-10" stroke-width="3"/></symbol>
+  <symbol id="find-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5ZM10.3 20.5h3.4"/></symbol>
   <symbol id="hand" viewBox="0 0 24 24"><path d="M5 3.5 18.5 10l-5.7 2.1-2.3 5.7Z"/></symbol>
 </svg>
 
@@ -90,6 +94,37 @@
       <p>Drag the task to another day. If that was wrong too, click Undo.</p>
     </article>
     <article class="card w2 rise">
+      <div class="art again" aria-hidden="true">
+        <span class="chip"><svg><use href="#repeat"/></svg>Every Mon, Wed, Fri</span>
+        <div class="week-days"><i class="on">Mo</i><i>Tu</i><i class="on">We</i><i>Th</i><i class="on">Fr</i><i>Sa</i><i>Su</i></div>
+      </div>
+      <h3>Same thing every week?</h3>
+      <p>Type "gym every Monday 7am" once. When you tick it off, the next one is already waiting.</p>
+    </article>
+    <article class="card w3 rise">
+      <div class="art charts" aria-hidden="true">
+        <div class="field"><svg><use href="#plus"/></svg><span class="typing">spent <mark>450</mark> food</span></div>
+        <div class="bars"><i style="--h:34%"></i><i style="--h:58%"></i><i style="--h:26%"></i><i style="--h:71%"></i><i style="--h:45%"></i><i class="new" style="--h:100%"></i></div>
+      </div>
+      <h3>Where did the week go?</h3>
+      <p>Type "spent 450 food" or "studied 3h" and the chart draws itself. See your week, month or year.</p>
+    </article>
+    <article class="card w3 rise">
+      <div class="art search" aria-hidden="true">
+        <div class="field"><svg><use href="#find-icon"/></svg><span class="typing">physics</span></div>
+        <ul><li><svg><use href="#list"/></svg>Finish the physics report</li><li><i class="sheet"></i>Physics lab</li></ul>
+      </div>
+      <h3>Wrote it down somewhere?</h3>
+      <p>Search every task, note, linked file and chart from one box, and jump straight to it.</p>
+    </article>
+    <article class="card w2 rise">
+      <div class="art ring" aria-hidden="true">
+        <div class="told"><span class="bell"><svg><use href="#bell"/></svg></span><div><b>Dentist</b><small>In 10 min, at 9:30 am</small></div></div>
+      </div>
+      <h3>Afraid you'll forget?</h3>
+      <p>Tasks with a time remind you before they start. It can keep reminding you after you close the window.</p>
+    </article>
+    <article class="card w2 rise">
       <div class="art files" aria-hidden="true">
         <i class="paper">PDF</i>
         <div class="note"><b>Trip to Jaipur</b><i></i><i></i><div class="linked"><svg><use href="#link"/></svg><span>Train tickets.pdf</span></div></div>
@@ -109,12 +144,7 @@
         </div>
       </div>
       <h3>Too many windows open?</h3>
-      <p>Your tasks, calendar and notes are tabs in one window. What's next stays at the top while you write.</p>
-    </article>
-    <article class="card w2 rise">
-      <div class="art fill" id="fill" aria-hidden="true"></div>
-      <h3>Finished something?</h3>
-      <p>Tick it off and the glass fills up. Finish everything for today and it rains little glass tiles.</p>
+      <p>Your tasks, calendar, charts and notes are tabs in one window. What's next stays at the top while you write.</p>
     </article>
     <article class="card w3 rise">
       <div class="art looks" aria-hidden="true">
@@ -125,6 +155,11 @@
       </div>
       <h3>Want it to feel like yours?</h3>
       <p>It greets you by name when it opens. Pick one of seven looks, or let it follow your computer from light to dark.</p>
+    </article>
+    <article class="card w2 rise">
+      <div class="art fill" id="fill" aria-hidden="true"></div>
+      <h3>Finished something?</h3>
+      <p>Tick it off and the glass fills up. Finish everything for today and it rains little glass tiles.</p>
     </article>
     <article class="card w5 safe rise">
       <div>
