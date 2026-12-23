@@ -333,6 +333,13 @@ code { font: 14.5px/1.5 ui-monospace, "SF Mono", Consolas, "Liberation Mono", mo
 .end { text-align: center; padding-block: clamp(50px, 7vw, 90px) !important; }
 .end p { margin: 12px auto 0; color: var(--soft); max-width: 34em; text-wrap: balance; }
 .end p + p { margin-top: 26px; }
+.give { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 36px 56px; align-items: center; padding: 44px; }
+.give .fine { margin-top: 26px; }
+.give .copy { max-width: 400px; }
+.give code { font-size: 17px; }
+.give .for-phones { margin-top: 14px; }
+.give figure { margin: 0; padding: 8px 8px 20px; border-radius: 20px; background: #ffffff; color: #1c1b22; box-shadow: 0 0 0 1px var(--line); font-size: 15px; font-weight: 600; text-align: center; }
+.give img { display: block; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; width: calc(100% - 48px); max-width: 1180px; padding: 26px 0 34px; font-size: 15px; color: var(--soft); border-top: 1px solid var(--line); }
 .foot a { color: inherit; }
 
@@ -357,6 +364,7 @@ dialog[open]::backdrop { animation: fade .25s; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .w2, .w3 { grid-column: span 1; }
   .screen { aspect-ratio: 980 / 680; }
+  .give { gap: 36px 32px; padding: 32px; }
   .tab-row svg, .tab-row .sheet { display: none; }
   .drag { --step: 98px; }
 }
@@ -364,6 +372,9 @@ dialog[open]::backdrop { animation: fade .25s; }
   .wide { padding-inline: 20px; }
   .cards, .systems, .safe { grid-template-columns: minmax(0, 1fr); }
   .card { padding: 24px; }
+  .give { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .give figure { width: 303px; margin-inline: calc((100% - 303px) / 2); }
+  .give img { width: 287px; height: 287px; }
   .act .button, .system .button:not(.small) { width: 100%; }
   .lead { font-size: 18px; }
   .scene { height: 430px; }

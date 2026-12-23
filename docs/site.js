@@ -6,6 +6,8 @@ const agent = navigator.userAgent, touch = navigator.maxTouchPoints > 1;
 const system = /iPhone|iPad|iPod|Android|Mobile/.test(agent) || /Mac/.test(agent) && touch ? 'phone'
   : /Mac/.test(agent) ? 'mac' : /Win/.test(agent) ? 'windows' : /Ubuntu|Debian/.test(agent) ? 'deb' : /Linux|X11/.test(agent) ? 'linux' : 'other';
 
+const UPI = '9301650119@ybl';
+
 const NAMES = { mac: 'Mac', windows: 'Windows', deb: 'Ubuntu and Debian', linux: 'other Linux' };
 const NEEDS = {
   mac: 'Free, with no account. Needs macOS 13 or newer.',
@@ -59,6 +61,17 @@ async function copy(text, button) {
   said(done ? 'Copied' : 'Could not copy. Select the text and copy it yourself.');
   clearTimeout(button.timer);
   button.timer = setTimeout(() => { button.textContent = before; }, 2000);
+  return done;
+}
+
+if (UPI) {
+  $('#upi').textContent = UPI;
+  $('#upi-copy').addEventListener('click', async event => {
+    if (await copy(UPI, event.currentTarget)) return;
+    getSelection().selectAllChildren($('#upi'));
+    said('Could not copy. The UPI ID is selected, so you can copy it yourself.');
+  });
+  $('#support').hidden = false;
 }
 
 const next = $('#next');
