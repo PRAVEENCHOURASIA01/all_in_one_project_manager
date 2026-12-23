@@ -87,3 +87,40 @@ test('a failed save puts the old text back and says why', async () => {
   assert.equal(p.item(i.id).text, 'Keep me');
   fake.fail = false;
 });
+
+test('ticking a repeating task makes the next one, and unticking takes it away', () => {
+  clear();
+  const { id } = p.addItem({ text: 'Water', day: now, time: '08:00', repeat: 'day 3' });
+  p.finish(id);
+  p.settle(id);
+  assert.deepEqual(p.allItems().map(i => [i.day, i.time, !!i.done]), [[now, '08:00', true], [addDays(now, 3), '08:00', false]]);
+  p.unfinish(id);
+  assert.deepEqual(p.allItems().map(i => [i.id, i.day, i.done, i.repeat]), [[id, now, '', 'day 3']]);
+});
+
+test('unticking an old one never makes two of the same repeat', () => {
+  clear();
+  const { id } = p.addItem({ text: 'Water', day: now, repeat: 'day 1' });
+  const second = p.finish(id);
+  p.finish(second.id);
+  p.unfinish(id);
+  assert.equal(p.allItems().filter(i => !i.done && i.repeat).length, 1);
+});
+
+test('later days show a repeat without saving it, and missed ones do not pile up', () => {
+  clear();
+  p.addItem({ text: 'Vitamins', day: addDays(now, -4), repeat: 'day 1' });
+  assert.deepEqual([names(p.toDo(now)), names(p.toDo(addDays(now, 2))), p.toDo(addDays(now, 2))[0].of !== undefined], [['Vitamins'], ['Vitamins'], true]);
+  p.roll(now);
+  assert.deepEqual(p.allItems().map(i => i.day), [now]);
+  assert.equal(p.comingUp(now).length, 0);
+});
+
+test('search needs every word, ignores accents and puts open tasks first', async () => {
+  const { search } = await import('../frontend/search.js');
+  const items = [{ id: '1', text: 'Buy milk', day: now, done: now }, { id: '2', text: 'Buy oat milk', day: now, done: '' }, { id: '3', text: 'Book the café', day: now, done: '' }];
+  const look = typed => search(typed, { items, notes: [{ id: 'n', title: 'Trip', text: 'Bring milk\nand maps', files: [{ name: 'Ticket.pdf', path: '/a' }] }], charts: [], nameOf: n => n.title }, now).flatMap(([, list]) => list.map(f => f.title));
+  assert.deepEqual(look('milk buy'), ['Buy oat milk', 'Buy milk']);
+  assert.deepEqual(look('cafe'), ['Book the café']);
+  assert.deepEqual([look('maps'), look('ticket'), look('  '), look('milk zebra')], [['Trip'], ['Ticket.pdf'], [], []]);
+});

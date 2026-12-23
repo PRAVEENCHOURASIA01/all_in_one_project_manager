@@ -73,7 +73,7 @@ jobs:
             $image.Save((Join-Path $pwd $file))
           }
           $env:UPFRONT_TEST_FOLDER = Join-Path $env:RUNNER_TEMP sample
-          $due = [long](node tests/sample.mjs $env:UPFRONT_TEST_FOLDER)
+          $due = [long](node build/sample.mjs $env:UPFRONT_TEST_FOLDER)
           $app = Start-Process (Join-Path $folder 'Upfront.exe') -PassThru
           Start-Sleep 12
           $app.Refresh()
@@ -139,7 +139,7 @@ jobs:
           openbox &
           sleep 1
           export UPFRONT_TEST_FOLDER="$RUNNER_TEMP/sample"
-          due=$(node tests/sample.mjs "$UPFRONT_TEST_FOLDER")
+          due=$(node build/sample.mjs "$UPFRONT_TEST_FOLDER")
           /usr/bin/upfront > sample.log 2>&1 &
           app=$!
           sleep 12
