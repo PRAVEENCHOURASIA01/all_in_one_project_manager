@@ -112,6 +112,7 @@ export function chartsPage({ now, openPop, closePop, toast, typeOut, readIn }) {
       button.style.setProperty('--h', height);
       button.classList.toggle('none', value.value === null);
       write($('b', button), value === peak ? amount(chart, value.value, true) : '');
+      $('b', button).classList.toggle('wide', $('b', button).textContent.length > 4);
       write($('small', button), label(value.step));
     });
     plot.querySelector('svg')?.remove();

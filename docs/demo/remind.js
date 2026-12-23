@@ -7,7 +7,7 @@ import { $, make, icon, round, fill, write } from './page.js';
 const waiting = new Map();
 let sound;
 
-function chime() {
+export function chime() {
   try {
     sound ??= new AudioContext();
     [[660, 0], [880, .14]].forEach(([pitch, after]) => {

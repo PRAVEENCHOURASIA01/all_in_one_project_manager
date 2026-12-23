@@ -1,7 +1,8 @@
 import * as backend from './backend.js';
-import { today, addDays, daysBetween } from './dates.js';
+import { today, addDays, daysBetween, minutesOf as minutesIn } from './dates.js';
 import { falls, afterDone, next, often } from './repeat.js';
 import { charts } from './numbers.js';
+import { NOTHING } from './time.js';
 
 const items = new Map(), notes = new Map(), numbers = new Map();
 export const settings = {};
@@ -21,11 +22,11 @@ async function fill() {
   items.clear();
   notes.clear();
   numbers.clear();
-  for (const item of data.items ?? []) items.set(item.id, { time: '', done: '', repeat: '', next: '', ...item });
+  for (const item of data.items ?? []) items.set(item.id, { time: '', done: '', repeat: '', next: '', length: 0, ...item, steps: item.steps ?? [] });
   for (const note of data.notes ?? []) notes.set(note.id, { title: '', text: '', ...note, files: note.files ?? [] });
   for (const number of data.numbers ?? []) numbers.set(number.id, number);
-  Object.assign(settings, { remind: 10, stay: false, hinted: false }, data.settings);
-  Object.assign(about, { system: data.system, message: data.message, autostart: data.autostart });
+  Object.assign(settings, { remind: 10, stay: false, hinted: false, rail: 'month', quick: true, wrapped: '', countAs: 'Studied', goal: 25, focus: { ...NOTHING } }, data.settings);
+  Object.assign(about, { system: data.system, message: data.message, autostart: data.autostart, shortcut: data.shortcut ?? '' });
 }
 
 const kinds = { items, notes, numbers };
@@ -54,7 +55,7 @@ export const item = id => items.get(id);
 export const allItems = () => [...items.values()];
 
 const lastOrder = () => Math.max(0, ...allItems().map(i => i.order)) + 1;
-export const addItem = ({ id = crypto.randomUUID(), text, day, time, repeat = '' }) => put('items', { id, text, day, time, done: '', order: lastOrder(), repeat, next: '' });
+export const addItem = ({ id = crypto.randomUUID(), text, day, time, repeat = '', length = 0 }) => put('items', { id, text, day, time, done: '', order: lastOrder(), repeat, next: '', length, steps: [] });
 export const editItem = (id, change) => items.has(id) && put('items', { ...items.get(id), ...change });
 export const removeItem = id => remove('items', id);
 export const bringBack = (kind, ...values) => put(kind, ...values);
@@ -102,7 +103,7 @@ export function finish(id, day = today()) {
   settling.add(id);
   const done = { ...items.get(id), done: day };
   if (!done.repeat) return put('items', done);
-  const child = { ...done, id: crypto.randomUUID(), done: '', next: '', day: afterDone(done.repeat, done.day, day) };
+  const child = { ...done, id: crypto.randomUUID(), done: '', next: '', steps: done.steps.map(step => ({ ...step, done: false })), day: afterDone(done.repeat, done.day, day) };
   put('items', { ...done, next: child.id }, child);
   return child;
 }
@@ -123,12 +124,20 @@ export function place(id, before, after) {
   return editItem(id, { order: (low + high) / 2 });
 }
 
+const keepSteps = (id, change) => items.has(id) && editItem(id, { steps: change(items.get(id).steps) });
+export const addSteps = (id, texts) => keepSteps(id, steps => [...steps, ...texts.map(text => ({ id: crypto.randomUUID(), text, done: false }))]);
+export const editStep = (id, step, change) => keepSteps(id, steps => steps.map(s => s.id === step ? { ...s, ...change } : s));
+export const removeStep = (id, step) => keepSteps(id, steps => steps.filter(s => s.id !== step));
+
+export const goingOn = (i, minutes, now = today()) => !!(i.time && i.length && i.day === now && minutesOf(i) <= minutes && minutes < minutesOf(i) + i.length);
 export function current(clock = new Date()) {
   const now = today(), list = toDo(now).filter(i => !i.done), minutes = clock.getHours() * 60 + clock.getMinutes();
+  const during = list.filter(i => goingOn(i, minutes, now)).at(-1), soon = list.some(i => i.time && i.day === now && minutesOf(i) > minutes && minutesOf(i) <= minutes + 10);
+  if (during && !soon) return during;
   const due = list.filter(i => i.time && i.day === now && Math.abs(minutesOf(i) - minutes + 15) <= 45);
   return due.at(-1) && minutesOf(due.at(-1)) > minutes ? due.find(i => minutesOf(i) > minutes) : due.at(-1) ?? list.find(i => !i.time || i.day !== now) ?? list[0];
 }
-export const minutesOf = i => { const [h, m] = i.time.split(':').map(Number); return h * 60 + m; };
+export const minutesOf = i => minutesIn(i.time);
 
 export function comingUp(days = 7, now = today()) {
   return Array.from({ length: days }, (_, n) => addDays(now, n + 1)).map(day => ({ day, list: onDay(day, now, true).filter(i => !i.done) })).filter(group => group.list.length);

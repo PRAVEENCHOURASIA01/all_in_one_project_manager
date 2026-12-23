@@ -22,6 +22,14 @@ type Item struct {
 	Order  float64 `json:"order"`
 	Repeat string  `json:"repeat"`
 	Next   string  `json:"next"`
+	Length int     `json:"length"`
+	Steps  []Step  `json:"steps"`
+}
+
+type Step struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+	Done bool   `json:"done"`
 }
 
 type Number struct {
@@ -57,6 +65,24 @@ type Settings struct {
 	Remind       int      `json:"remind"`
 	Stay         bool     `json:"stay"`
 	Hinted       bool     `json:"hinted"`
+	Choices
+}
+
+type Choices struct {
+	Rail    string `json:"rail"`
+	Quick   bool   `json:"quick"`
+	Wrapped string `json:"wrapped"`
+	CountAs string `json:"countAs"`
+	Goal    int    `json:"goal"`
+	Focus   Focus  `json:"focus"`
+}
+
+type Focus struct {
+	Item  string `json:"item"`
+	Text  string `json:"text"`
+	Goal  int    `json:"goal"`
+	Since int64  `json:"since"`
+	Kept  int64  `json:"kept"`
 }
 
 type Data struct {
@@ -69,7 +95,7 @@ type Data struct {
 
 const (
 	fileName = "upfront.json"
-	version  = 2
+	version  = 3
 )
 
 var timeShape = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
@@ -90,7 +116,7 @@ type Store struct {
 }
 
 func empty() Data {
-	return Data{Version: version, Items: []Item{}, Notes: []Note{}, Numbers: []Number{}, Settings: Settings{Theme: "auto", Tabs: []string{}, Remind: 10}}
+	return Data{Version: version, Items: []Item{}, Notes: []Note{}, Numbers: []Number{}, Settings: Settings{Theme: "auto", Tabs: []string{}, Remind: 10, Choices: Choices{Rail: "month", Quick: true, CountAs: "Studied", Goal: 25}}}
 }
 
 func Open(folder string, now func() time.Time) (*Store, string, error) {
@@ -145,6 +171,11 @@ func read(path string) (Data, error) {
 	}
 	if data.Numbers == nil {
 		data.Numbers = []Number{}
+	}
+	for i := range data.Items {
+		if data.Items[i].Steps == nil {
+			data.Items[i].Steps = []Step{}
+		}
 	}
 	data.Version = version
 	return data, nil
@@ -209,9 +240,18 @@ func (s *Store) change(edit func(*Data) error) error {
 }
 
 func (s *Store) PutItem(items ...Item) error {
-	for _, item := range items {
+	for i, item := range items {
 		if item.ID == "" || item.Text == "" {
 			return errors.New("this task is not complete")
+		}
+		if item.Length < 0 || item.Length > 24*60 {
+			return fmt.Errorf("%d minutes is not a length for a task", item.Length)
+		}
+		if slices.ContainsFunc(item.Steps, func(s Step) bool { return s.ID == "" || s.Text == "" }) {
+			return errors.New("a step of this task is not complete")
+		}
+		if item.Steps == nil {
+			items[i].Steps = []Step{}
 		}
 		if _, err := time.Parse(time.DateOnly, item.Day); err != nil {
 			return fmt.Errorf("%q is not a day", item.Day)

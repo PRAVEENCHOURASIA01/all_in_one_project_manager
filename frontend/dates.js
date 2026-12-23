@@ -20,6 +20,15 @@ export const monthYear = format({ month: 'long', year: 'numeric' });
 const clock = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit', hour12: /^en/i.test(language) || undefined });
 export const showTime = time => { const [h, m] = time.split(':').map(Number); return clock.format(new Date(2000, 0, 1, h, m)); };
 
+export const minutesOf = time => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+export const showLong = minutes => [minutes >= 60 && `${Math.floor(minutes / 60)} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ') || '0 min';
+export function showSpan(time, length) {
+  const start = minutesOf(time), end = start + length;
+  if (!length) return showTime(time);
+  if (end >= 1440 || !clock.formatRange) return `${showTime(time)}, ${showLong(length)}`;
+  return clock.formatRange(new Date(2000, 0, 1, 0, start), new Date(2000, 0, 1, 0, end));
+}
+
 export function nameDay(day, now = today()) {
   const away = daysBetween(now, day);
   if (away === 0) return 'Today';
@@ -56,7 +65,7 @@ export const LONG_DAY = 'sunday|monday|tuesday|wednesday|thursday|friday|saturda
 export const SHORT_DAY = 'sun|mon|tues?|wed|thur?s?|fri|sat';
 export const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 const LEAD = '(?:\\b(?:on|by|due|before)\\s+)?';
-const TIME_NEXT = '(?=\\s*(?:$|[,.!]|(?:at\\s+)?\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)\\b|at\\s+\\d|\\d{1,2}:\\d\\d|noon\\b|morning\\b|evening\\b))';
+const TIME_NEXT = '(?=\\s*(?:$|[,.!]|(?:at\\s+)?\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)\\b|at\\s+\\d|\\d{1,2}:\\d\\d|\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)?\\s*(?:-|–|to|until|till)\\s*\\d{1,2}(?::\\d\\d|(?::\\d\\d)?\\s*(?:am|pm))\\b|for\\s+\\d|noon\\b|morning\\b|evening\\b))';
 
 function dayRules(now, dayFirst) {
   const from = toDate(now);
@@ -101,8 +110,23 @@ function dayRules(now, dayFirst) {
 
 const hours = (h, half) => half ? h % 12 + (half[0].toLowerCase() === 'p' ? 12 : 0) : h >= 1 && h <= 6 ? h + 12 : h;
 const at = (h, m = 0) => h < 24 && m < 60 ? `${pad(h)}:${pad(m)}` : '';
+const RANGE = '(?:\\b(?:from|at)\\s+|@\\s*)?\\b(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm)?\\s*(?:-|–|to|until|till)\\s*(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm)?\\b';
+const LONG = '(?<!\\b(?:in|every|each)\\s+)(for\\s+)?\\b(?:(half\\s+an?|an?)\\s+hour|(\\d{1,2}(?:\\.\\d+)?)\\s*(?:hours?|hrs?|h)(?:\\s*(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|m))?|(\\d{1,3})\\s*(?:minutes?|mins?))\\b';
+
+function range(m) {
+  if (!m[6] && !(m[2] && m[5]) || m[1] > 23 || m[4] > 23 || (m[2] ?? 0) > 59 || (m[5] ?? 0) > 59 || m[6] && (m[1] > 12 || m[4] > 12)) return;
+  const end = hours(+m[4], m[6]) * 60 + +(m[5] ?? 0), same = hours(+m[1], m[3] ?? m[6]) * 60 + +(m[2] ?? 0);
+  const start = m[3] || !m[6] || same < end ? same : (same + 720) % 1440, length = (end - start + 1440) % 1440;
+  if (length && length <= 960) return { time: at(Math.floor(start / 60), start % 60), length };
+}
+
+function long(m, timed) {
+  if (!m[1] && !timed) return 0;
+  const length = m[2] ? /half/i.test(m[2]) ? 30 : 60 : m[3] ? Math.round(m[3] * 60) + +(m[4] ?? 0) : +m[5];
+  return length <= 960 ? length : 0;
+}
+
 const TIMES = [
-  ['\\b(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm)?\\s*(?:-|–|to)\\s*\\d{1,2}(?::\\d\\d)?\\s*(am|pm)\\b', m => m[1] > 12 ? '' : at(hours(+m[1], m[3] ?? m[4]), +(m[2] ?? 0)), true],
   ['(?:\\b(?:at|by)\\s+|@\\s*)?\\b(\\d{1,2})(?:[:.](\\d\\d))?\\s*(am|pm)\\b', m => m[1] > 12 || m[1] < 1 ? '' : at(hours(+m[1], m[3]), +(m[2] ?? 0))],
   ['(?:\\b(?:at|by)\\s+|@\\s*)?\\b(\\d{1,2}):(\\d\\d)\\b', m => at(m[1].length === 2 && m[1][0] === '0' ? +m[1] : hours(+m[1]), +m[2])],
   ['(?:\\bat\\s+|@\\s*)(\\d{1,2})\\b(?=\\s*(?:$|[,.!]|(?:on|with|in|for)\\b))', m => at(hours(+m[1]))],
@@ -112,31 +136,35 @@ const TIMES = [
 
 export function read(typed, { now = new Date(), day: chosen = '', dayFirst = !/^en-(us|ph|bz)$/i.test(language) } = {}) {
   const current = toDay(now);
-  const nothing = { text: typed.trim().replace(/\s+/g, ' '), day: chosen || current, time: '', marks: [], sure: false };
+  const nothing = { text: typed.trim().replace(/\s+/g, ' '), day: chosen || current, time: '', length: 0, marks: [], sure: false };
   const marks = [];
-  let day = '', time = '', left = typed;
-  const cut = (match, keep) => {
+  let day = '', time = '', length = 0, left = typed;
+  const cut = match => {
     marks.push([match.index, match.index + match[0].length]);
-    if (!keep) left = left.slice(0, match.index) + '\0'.repeat(match[0].length) + left.slice(match.index + match[0].length);
+    left = left.slice(0, match.index) + '\0'.repeat(match[0].length) + left.slice(match.index + match[0].length);
   };
   for (const [pattern, mean] of dayRules(current, dayFirst)) {
     const match = left.match(new RegExp(pattern, 'i'));
     day = match ? mean(match) : '';
     if (day) { cut(match); break; }
   }
-  const searched = left.replaceAll('\0', ' ');
-  for (const [pattern, mean, keep] of TIMES) {
-    const match = searched.match(new RegExp(pattern, 'i'));
+  const find = pattern => left.replaceAll('\0', ' ').match(new RegExp(pattern, 'i'));
+  const both = find(RANGE), span = both && range(both);
+  if (span) { ({ time, length } = span); cut(both); }
+  else for (const [pattern, mean] of TIMES) {
+    const match = find(pattern);
     time = match ? mean(match) : '';
-    if (time) { cut(match, keep); break; }
+    if (time) { cut(match); break; }
   }
-  if (!day && !time) return nothing;
+  const lasts = !length && find(LONG);
+  if (lasts && (length = long(lasts, time))) cut(lasts);
+  if (!day && !time && !length) return nothing;
   const text = left.replace(/\0+/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/^[\s,.:-]+|[\s,:-]+$/g, '');
   if (!text) return nothing;
   const sure = !!day;
   if (!day) {
     day = chosen || current;
-    if (day === current && time <= `${pad(now.getHours())}:${pad(now.getMinutes())}`) day = addDays(current, 1);
+    if (time && day === current && time <= `${pad(now.getHours())}:${pad(now.getMinutes())}`) day = addDays(current, 1);
   }
-  return { text, day, time, sure, marks: marks.sort((a, b) => a[0] - b[0]) };
+  return { text, day, time, length, sure, marks: marks.sort((a, b) => a[0] - b[0]) };
 }

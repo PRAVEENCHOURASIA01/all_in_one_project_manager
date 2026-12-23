@@ -124,3 +124,26 @@ test('search needs every word, ignores accents and puts open tasks first', async
   assert.deepEqual(look('cafe'), ['Book the café']);
   assert.deepEqual([look('maps'), look('ticket'), look('  '), look('milk zebra')], [['Trip'], ['Ticket.pdf'], [], []]);
 });
+
+test('steps are kept in order, start again with a repeat, and can be found', async () => {
+  clear();
+  const { id } = p.addItem({ text: 'Project', day: now, repeat: 'day 1' });
+  p.addSteps(id, ['Outline', 'Write']);
+  const [first, second] = p.item(id).steps;
+  p.editStep(id, first.id, { done: true });
+  const next = p.finish(id);
+  assert.deepEqual(next.steps.map(s => [s.text, s.done]), [['Outline', false], ['Write', false]]);
+  assert.equal(p.item(id).steps[0].done, true);
+  p.removeStep(id, second.id);
+  assert.deepEqual(p.item(id).steps.map(s => s.text), ['Outline']);
+  const { search } = await import('../frontend/search.js');
+  assert.equal(search('write', { items: [p.item(next.id)], notes: [], charts: [], nameOf: n => n.title }, now)[0][1][0].title, 'Project');
+});
+
+test('the thing you are in the middle of is what matters now', () => {
+  clear();
+  p.addItem({ text: 'Study', day: now, time: '16:00', length: 120 });
+  p.addItem({ text: 'Tea', day: now, time: '17:30' });
+  const at = (h, m) => p.current(new Date(2026, 0, 1, h, m)).text;
+  assert.deepEqual([at(17, 0), at(17, 25)], ['Study', 'Tea']);
+});

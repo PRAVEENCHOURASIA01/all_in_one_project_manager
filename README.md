@@ -5,6 +5,11 @@ Your tasks, reminders, calendar, charts and notes in one window. Free, works off
 - Type "Submit report Friday 5pm" and Upfront works out the day and time.
 - Type "Gym every Monday 7am" and it comes back every week.
 - Tasks with a time remind you before they start.
+- See your day hour by hour. Drag a task onto a time, or type "physics 4pm for 2h".
+- Press play on a task to start a timer. The minutes go into a chart.
+- Break a task into steps. Paste a list and every line becomes a step.
+- In the evening, move what is left to tomorrow with one click.
+- Press Option+Shift+Space on a Mac, or Ctrl+Shift+Space on Windows, to add a task from any app. This works on Linux with X11, not with Wayland.
 - Type "spent 450 food" or "studied 3h" and a chart draws itself.
 - Search every task, note, linked file and chart with Cmd+F or Ctrl+F.
 - To do, calendar, charts and notes sit in tabs at the top.

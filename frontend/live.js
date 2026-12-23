@@ -37,7 +37,7 @@ addEventListener('pointermove', event => {
 const pools = new Set();
 const PARTS = 22;
 
-export function tank(size = 52) {
+export function tank(size = 52, { low = .12 } = {}) {
   const canvas = make('canvas'), brush = canvas.getContext('2d');
   const element = make('div', { class: 'tank', 'aria-hidden': 'true' }, canvas);
   const height = new Float32Array(PARTS), speed = new Float32Array(PARTS);
@@ -75,7 +75,7 @@ export function tank(size = 52) {
     brush.setTransform(scale, 0, 0, scale, 0, 0);
     brush.clearRect(0, 0, size, size);
     if (level < .004) return;
-    const swell = level > .97 ? .4 : 1.3;
+    const swell = (level > .97 ? .4 : 1.3) * Math.max(1, size / 90);
     brush.fillStyle = paint;
     brush.globalAlpha = .45;
     wave(2.4, swell * 1.3);
@@ -107,12 +107,14 @@ export function tank(size = 52) {
 
   const pool = {
     element,
+    shown: done => done && Math.max(low, done),
+    end: () => pools.delete(pool),
     run() {
       if (calm()) { level = goal; push = 0; height.fill(0); return draw(); }
       if (!frame && canvas.isConnected) { last = performance.now(); frame = requestAnimationFrame(loop); }
     },
     fill(done) {
-      const part = done && Math.max(.12, done);
+      const part = pool.shown(done);
       if (part === goal) return;
       const rise = part - goal;
       goal = part;

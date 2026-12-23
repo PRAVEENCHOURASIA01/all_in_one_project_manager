@@ -56,6 +56,22 @@ func (s *Store) RemindAgain(id string, at time.Time) {
 	s.later[id] = at
 }
 
+func (f Focus) Over(at time.Time) (time.Time, bool) {
+	if f.Since == 0 || f.Goal <= 0 {
+		return time.Time{}, false
+	}
+	end := time.UnixMilli(f.Since - f.Kept).Add(time.Duration(f.Goal) * time.Minute)
+	return end, !end.After(at)
+}
+
+func (s *Store) FocusOver(from, to time.Time) (Focus, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	focus := s.data.Settings.Focus
+	end, over := focus.Over(to)
+	return focus, over && end.After(from)
+}
+
 func (r Reminder) When(now time.Time) string {
 	clock := r.At.Format("15:04")
 	switch minutes := int(r.At.Sub(now).Round(time.Minute).Minutes()); {

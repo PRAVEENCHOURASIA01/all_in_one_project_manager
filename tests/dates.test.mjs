@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { usable, read, monthDays, addMonths, nameDay, addDays, daysBetween } from '../frontend/dates.js';
+import { usable, read, monthDays, addMonths, nameDay, addDays, daysBetween, showLong, showSpan, showTime } from '../frontend/dates.js';
 
 const wednesday = new Date(2026, 11, 23, 10, 0);
 const cases = [
@@ -28,8 +28,8 @@ const cases = [
   ['Movie tonight', 'Movie', '2026-12-23', '20:00'],
   ['Tomorrow: buy milk', 'buy milk', '2026-12-24', ''],
   ['Meeting wed 4pm with Asha', 'Meeting with Asha', '2026-12-30', '16:00'],
-  ['Study 5-6pm', 'Study 5-6pm', '2026-12-23', '17:00'],
-  ['Class 10am to 11am friday', 'Class 10am to 11am', '2026-12-25', '10:00'],
+  ['Study 5-6pm', 'Study', '2026-12-23', '17:00'],
+  ['Class 10am to 11am friday', 'Class', '2026-12-25', '10:00'],
   ['Standup 9am', 'Standup', '2026-12-24', '09:00'],
   ['Buy sun cream', 'Buy sun cream', '2026-12-23', ''],
   ['Buy 1/2 kg rice', 'Buy 1/2 kg rice', '2026-12-23', ''],
@@ -85,4 +85,40 @@ test('a computer without a real language still gets dates', () => {
   for (const name of ['C', 'c', 'C.UTF-8', 'POSIX', '', undefined]) assert.doesNotThrow(() => new Intl.DateTimeFormat(usable(name)), String(name));
   assert.equal(usable('C'), 'en-GB');
   assert.equal(usable('hi-IN'), 'hi-IN');
+});
+
+const lengths = [
+  ['Study physics 4pm for 2h', 'Study physics', '16:00', 120],
+  ['Study physics for 1 h 30 min at 4pm', 'Study physics', '16:00', 90],
+  ['Class 4-6pm', 'Class', '16:00', 120],
+  ['Shift 9-5pm', 'Shift', '09:00', 480],
+  ['Lunch 11:30am to 1pm', 'Lunch', '11:30', 90],
+  ['Lab from 14:00 to 15:30', 'Lab', '14:00', 90],
+  ['Party 10pm - 1am', 'Party', '22:00', 180],
+  ['Gym 6pm 45 min', 'Gym', '18:00', 45],
+  ['Read for half an hour', 'Read', '', 30],
+  ['Walk for an hour tomorrow', 'Walk', '', 60],
+  ['Essay for 1.5 hours', 'Essay', '', 90],
+  ['Call Ravi in 2 hours', 'Call Ravi in 2 hours', '', 0],
+  ['Drink water every 2 hours', 'Drink water every 2 hours', '', 0],
+  ['Watch the 2 hour film', 'Watch the 2 hour film', '', 0],
+  ['Buy 5-6 apples', 'Buy 5-6 apples', '', 0],
+  ['Gift for 3 minute walk club', 'Gift walk club', '', 3],
+  ['Read pages 10 to 20', 'Read pages 10 to 20', '', 0],
+];
+for (const [typed, text, time, length] of lengths) {
+  test(`length: ${typed}`, () => {
+    const got = read(typed, { now: wednesday, dayFirst: true });
+    assert.deepEqual([got.text, got.time, got.length], [text, time, length]);
+  });
+}
+test('a short day name before a range is a day', () => {
+  const got = read('Class fri 4-6pm', { now: wednesday });
+  assert.deepEqual([got.text, got.day, got.time, got.length], ['Class', '2026-12-25', '16:00', 120]);
+});
+test('lengths and spans in words', () => {
+  assert.deepEqual([showLong(45), showLong(60), showLong(90), showLong(0)], ['45 min', '1 h', '1 h 30 min', '0 min']);
+  assert.match(showSpan('16:00', 120), /4.*6/);
+  assert.match(showSpan('23:30', 60), /11:30.*1 h/);
+  assert.equal(showSpan('16:00', 0), showTime('16:00'));
 });

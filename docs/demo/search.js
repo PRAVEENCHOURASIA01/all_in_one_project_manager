@@ -20,8 +20,8 @@ export function search(typed, { items, notes, charts, nameOf }, now = dates.toda
     return sum;
   };
   const best = list => list.filter(found => found.score).sort((a, b) => b.score - a.score || a.far - b.far).slice(0, 8);
-  const tasks = items.filter(i => !(i.done && i.next)).map(i => ({ kind: 'task', id: i.id, title: i.text, done: !!i.done, score: score(i.text) && score(i.text) + (i.done ? 0 : 2), far: Math.abs(dates.daysBetween(now, i.day)),
-    about: [dates.nameDay(i.day, now), i.time && dates.showTime(i.time), i.repeat && say(i.repeat)].filter(Boolean).join(', ') }));
+  const tasks = items.filter(i => !(i.done && i.next)).map(i => ({ kind: 'task', id: i.id, title: i.text, done: !!i.done, score: score(i.text, i.steps?.map(s => s.text).join(' ')) && score(i.text, i.steps?.map(s => s.text).join(' ')) + (i.done ? 0 : 2), far: Math.abs(dates.daysBetween(now, i.day)),
+    about: [dates.nameDay(i.day, now), i.time && dates.showSpan(i.time, i.length), i.repeat && say(i.repeat)].filter(Boolean).join(', ') }));
   const pages = notes.map((n, far) => ({ kind: 'note', id: n.id, title: nameOf(n), about: line(n.text, words), score: score(n.title || nameOf(n), n.text), far }));
   const files = notes.flatMap((n, far) => n.files.map(f => ({ kind: 'file', id: n.id, path: f.path, title: f.name, about: `In ${nameOf(n)}`, score: score(f.name), far })));
   const numbers = charts.map((c, far) => ({ kind: 'chart', id: c.key, title: c.name, about: `Last: ${showAmount(c.entries.at(-1).amount, c.unit)}`, score: score(c.name, c.entries.map(e => e.about).join(' ')), far }));

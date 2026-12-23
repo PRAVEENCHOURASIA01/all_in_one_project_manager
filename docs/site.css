@@ -189,6 +189,54 @@ mark { color: inherit; background: var(--tint); border-radius: 5px; box-shadow: 
 @keyframes result { 0%, 34% { opacity: 0; transform: translateY(12px); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 41%, 95% { opacity: 1; transform: none; } 99%, 100% { opacity: 0; } }
 @keyframes result-late { 0%, 38% { opacity: 0; transform: translateY(12px); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 45%, 95% { opacity: 1; transform: none; } 99%, 100% { opacity: 0; } }
 
+.hours-art .hour-lines { position: absolute; inset: 26px 34px 0; }
+.hour-lines i { display: block; height: 42px; font-size: 13px; font-style: normal; line-height: 1; color: var(--soft); background: linear-gradient(var(--faint) 0 0) 58px 6px / 100% 1px no-repeat; }
+.hours-art span { position: absolute; left: 96px; right: 44px; padding: 7px 13px; border-radius: 9px; background: color-mix(in srgb, var(--event) 15%, var(--thing)); box-shadow: inset 4px 0 0 var(--event), 0 0 0 1px var(--edge), 0 8px 18px rgb(var(--shadow) / .12); line-height: 1.3; }
+.hours-art b { display: block; font-size: 14.5px; font-weight: 660; }
+.hours-art small { display: block; font-size: 12.5px; font-weight: 600; color: var(--event); }
+.slot-one { top: 32px; height: 62px; }
+.slot-two { top: 116px; height: 46px; animation: slot 6s infinite; }
+.hours-art .hand { left: auto; right: 62px; top: 140px; animation: slot-hand 6s infinite, seen 6s infinite; }
+@keyframes slot { 0%, 14% { transform: translate(-70px, 60px) rotate(-3deg); opacity: 0; } 20% { opacity: 1; transform: translate(-60px, 44px) rotate(-3deg); animation-timing-function: cubic-bezier(.5, 0, .2, 1); } 46% { transform: translateY(-4px) rotate(-1deg); } 52%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes slot-hand { 0%, 14% { transform: translate(-70px, 60px); } 20% { transform: translate(-60px, 44px); animation-timing-function: cubic-bezier(.5, 0, .2, 1); } 46% { transform: translateY(-4px); } 52%, 100% { transform: none; } }
+
+.glass-box { position: relative; width: 132px; height: 132px; border-radius: 28px; overflow: hidden; background: color-mix(in srgb, var(--accent) 12%, var(--thing)); box-shadow: 0 0 0 3px var(--rim), 0 0 0 4px var(--edge), 0 20px 40px rgb(var(--shadow) / .18); display: grid; place-items: center; }
+.glass-box::after { content: ""; position: absolute; left: 12px; top: 14px; width: 6px; height: 42px; border-radius: 3px; background: linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .1)); }
+.glass-box > * { grid-area: 1 / 1; }
+.glass-box i { position: absolute; left: -60%; top: 100%; width: 220%; height: 220%; border-radius: 43%; background: linear-gradient(color-mix(in srgb, var(--accent) 62%, var(--thing)), color-mix(in srgb, var(--accent) 38%, var(--thing)) 40%); animation: pour 6s infinite; }
+.glass-box b { position: relative; font-size: 34px; font-weight: 740; letter-spacing: -.03em; font-variant-numeric: tabular-nums; animation: early 6s infinite; }
+.glass-box .later { color: var(--text); animation-name: late; }
+@keyframes pour { 0%, 6% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .3, 1); } 70%, 92% { transform: translateY(-20%) rotate(70deg); } 100% { transform: rotate(80deg); } }
+@keyframes early { 0%, 38% { opacity: 1; transform: none; } 44%, 94% { opacity: 0; transform: translateY(-10px); } 100% { opacity: 1; transform: none; } }
+@keyframes late { 0%, 38% { opacity: 0; transform: translateY(10px); } 44%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+
+.evening-art { grid-template-columns: auto auto; align-content: center; justify-content: center; gap: 14px 18px; }
+.evening-art .moon { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 17px; background: var(--event); color: var(--bg); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 14px 28px color-mix(in srgb, var(--event) 30%, transparent); }
+.evening-art .moon svg { width: 32px; height: 32px; fill: currentColor; }
+.evening-art ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+.evening-art li { padding: 8px 16px; border-radius: 9px; background: var(--thing); box-shadow: inset 0 1px 0 var(--rim), 0 0 0 1px var(--edge); font-size: 14.5px; font-weight: 600; white-space: nowrap; animation: leave 6s infinite; }
+.evening-art li + li { animation-name: leave-late; }
+.evening-art .chip { grid-column: 1 / -1; animation: caught 6s infinite; }
+@keyframes leave { 0%, 24% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, .8, .4); } 38%, 92% { opacity: 0; transform: translate(-40px, 90px) scale(.3); } 93% { opacity: 0; transform: none; } 100% { opacity: 1; transform: none; } }
+@keyframes leave-late { 0%, 32% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, .8, .4); } 46%, 92% { opacity: 0; transform: translate(-40px, 46px) scale(.3); } 93% { opacity: 0; transform: none; } 100% { opacity: 1; transform: none; } }
+@keyframes caught { 0%, 35% { transform: none; } 39% { transform: scale(1.12); } 43% { transform: none; } 47% { transform: scale(1.16); } 53%, 100% { transform: none; } }
+
+.art.steps-art { align-content: center; gap: 10px; padding: 0 max(24px, 12%); }
+.steps-art .field { width: 100%; height: 50px; font-size: 17px; font-weight: 600; }
+.steps-art .part { width: 26px; height: 26px; transform: rotate(-90deg); stroke-width: 3; }
+.part circle { stroke: var(--faint); }
+.part circle + circle { stroke: var(--accent); stroke-dasharray: 1; animation: part 6s infinite; }
+@keyframes part { 0%, 16% { stroke-dashoffset: 1; } 24%, 36% { stroke-dashoffset: .667; } 44%, 56% { stroke-dashoffset: .333; } 64%, 94% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 1; } }
+.steps-art ul { list-style: none; padding: 0 0 0 30px; display: grid; gap: 7px; width: 100%; }
+.steps-art li { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 550; }
+.steps-art li i { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 6px; background: var(--accent); color: var(--on-accent); animation: step-one 6s infinite; }
+.steps-art li:nth-child(2) i { animation-name: step-two; }
+.steps-art li:nth-child(3) i { animation-name: step-three; }
+.steps-art li svg { width: 16px; height: 16px; stroke-width: 3.2; }
+@keyframes step-one { 0%, 15% { background: var(--thing); color: transparent; box-shadow: 0 0 0 1.5px var(--faint); transform: scale(.9); } 20% { transform: scale(1.2); } 24%, 94% { background: var(--accent); color: var(--on-accent); transform: none; } 100% { background: var(--thing); color: transparent; box-shadow: 0 0 0 1.5px var(--faint); } }
+@keyframes step-two { 0%, 35% { background: var(--thing); color: transparent; box-shadow: 0 0 0 1.5px var(--faint); transform: scale(.9); } 40% { transform: scale(1.2); } 44%, 94% { background: var(--accent); color: var(--on-accent); transform: none; } 100% { background: var(--thing); color: transparent; box-shadow: 0 0 0 1.5px var(--faint); } }
+@keyframes step-three { 0%, 55% { background: var(--thing); color: transparent; box-shadow: 0 0 0 1.5px var(--faint); transform: scale(.9); } 60% { transform: scale(1.2); } 64%, 94% { background: var(--accent); color: var(--on-accent); transform: none; } 100% { background: var(--thing); color: transparent; box-shadow: 0 0 0 1.5px var(--faint); } }
+
 .told { display: flex; align-items: center; gap: 13px; padding: 14px 20px 14px 14px; border-radius: 15px; background: var(--thing); box-shadow: inset 0 1px 0 var(--rim), 0 0 0 1px var(--edge), 0 16px 34px rgb(var(--shadow) / .16); animation: told 6s infinite; }
 .told b { display: block; font-size: 17px; font-weight: 680; }
 .told small { font-size: 14px; color: var(--soft); white-space: nowrap; }
@@ -335,6 +383,7 @@ dialog[open]::backdrop { animation: fade .25s; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }
+  .glass-box .later { display: none; }
   .look:nth-child(2) { clip-path: inset(0 0 0 50%); }
   .look:nth-child(2) b, .look:nth-child(n + 3) { visibility: hidden; }
 }

@@ -40,6 +40,7 @@ type Planner struct {
 	asked   sync.Once
 	message string
 	testing bool
+	from    string
 }
 
 type Start struct {
@@ -47,6 +48,7 @@ type Start struct {
 	System    string `json:"system"`
 	Message   string `json:"message"`
 	Autostart bool   `json:"autostart"`
+	Shortcut  string `json:"shortcut"`
 }
 
 func (p *Planner) Load() Start {
@@ -54,7 +56,7 @@ func (p *Planner) Load() Start {
 	if _, file := appImage(); file != "" {
 		on = planner.StartsAlone(file)
 	}
-	return Start{p.store.Data(), goruntime.GOOS, p.message, on}
+	return Start{p.store.Data(), goruntime.GOOS, p.message, on, shortcut()}
 }
 
 func (p *Planner) Put(kind string, values json.RawMessage) error {
@@ -106,6 +108,18 @@ func (p *Planner) SetReminders(minutes int, stay, hinted bool) error {
 
 func (p *Planner) RemindAgain(id string, minutes int) {
 	p.store.RemindAgain(id, time.Now().Add(time.Duration(minutes)*time.Minute))
+}
+
+func (p *Planner) SetChoices(choices planner.Choices) error {
+	before := p.store.Data().Settings.Quick
+	err := p.store.Set(func(s *planner.Settings) { s.Choices = choices })
+	if err == nil && before != choices.Quick {
+		if err := p.listen(choices.Quick); err != nil {
+			p.store.Set(func(s *planner.Settings) { s.Quick = before })
+			return err
+		}
+	}
+	return explain(err)
 }
 
 func (p *Planner) SetTheme(theme string) error {
@@ -314,7 +328,14 @@ func (p *Planner) open(theme string) {
 			p.app.Quit()
 		}
 	})
-	p.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { p.fit() })
+	p.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		p.fit()
+		go func() {
+			if err := p.listen(p.store.Data().Settings.Quick); err != nil {
+				p.app.Logger.Warn("no quick add", "reason", err)
+			}
+		}()
+	})
 	p.main.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		if files := planner.Describe(event.Context().DroppedFiles()); len(files) > 0 {
 			p.app.Event.Emit("dropped", files)

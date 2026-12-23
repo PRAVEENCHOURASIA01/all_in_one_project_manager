@@ -26,6 +26,30 @@ jobs:
           codesign --verify --deep --strict "$RUNNER_TEMP/dmg/Upfront.app"
           lipo "$RUNNER_TEMP/dmg/Upfront.app/Contents/MacOS/Upfront" -verify_arch arm64 x86_64
           hdiutil detach "$RUNNER_TEMP/dmg"
+      - name: Open it and press the shortcut
+        run: |
+          export UPFRONT_TEST_FOLDER="$RUNNER_TEMP/sample"
+          node build/sample.mjs "$UPFRONT_TEST_FOLDER"
+          bin/Upfront.app/Contents/MacOS/Upfront > mac.log 2>&1 &
+          app=$!
+          sleep 12
+          screencapture -x mac-sample.png
+          osascript -e 'tell application "Finder" to activate' || true
+          sleep 2
+          osascript -e 'tell application "System Events" to key code 49 using {option down, shift down}'
+          sleep 3
+          screencapture -x mac-shortcut.png
+          osascript -e 'tell application "System Events" to keystroke "Buy stamps"' -e 'tell application "System Events" to key code 36'
+          sleep 4
+          screencapture -x mac-added.png
+          cat mac.log
+          kill $app
+          grep -q 'Buy stamps' "$UPFRONT_TEST_FOLDER/upfront.json" || { echo "The task from the shortcut was not saved"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: picture-mac
+          path: mac-*.png
       - uses: actions/upload-artifact@v4
         with:
           name: mac
@@ -39,7 +63,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-      - run: go test ./planner && node --test tests/dates.test.mjs tests/planner.test.mjs tests/repeat.test.mjs tests/numbers.test.mjs
+      - run: go test ./planner && node --test tests/dates.test.mjs tests/planner.test.mjs tests/repeat.test.mjs tests/numbers.test.mjs tests/time.test.mjs
       - name: Build the installer
         run: |
           export PATH="$PATH:/c/Program Files (x86)/NSIS"
@@ -92,6 +116,20 @@ jobs:
           $app.Refresh()
           Save-Screen 'windows-back.png'
           if ($app.MainWindowTitle -ne 'Upfront') { throw 'Opening it again did not bring the window back' }
+          $app.CloseMainWindow()
+          Start-Sleep 3
+          Add-Type -Name Keys -Namespace Test -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'
+          foreach ($key in 17, 16, 32) { [Test.Keys]::keybd_event($key, 0, 0, [UIntPtr]::Zero) }
+          Start-Sleep -Milliseconds 80
+          foreach ($key in 32, 16, 17) { [Test.Keys]::keybd_event($key, 0, 2, [UIntPtr]::Zero) }
+          Start-Sleep 3
+          $app.Refresh()
+          Save-Screen 'windows-shortcut.png'
+          if ($app.MainWindowTitle -ne 'Upfront') { throw 'The shortcut did not open the window' }
+          [System.Windows.Forms.SendKeys]::SendWait('Buy stamps{ENTER}')
+          Start-Sleep 4
+          Save-Screen 'windows-added.png'
+          if (-not (Select-String -Quiet 'Buy stamps' (Join-Path $env:UPFRONT_TEST_FOLDER 'upfront.json'))) { throw 'The task from the shortcut was not saved' }
           Stop-Process -Id $app.Id
           Start-Sleep 2
           Start-Process (Join-Path $folder 'Uninstall.exe') -ArgumentList '/S', "_?=$folder" -Wait
@@ -113,7 +151,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libfuse2t64 desktop-file-utils file xvfb x11-utils imagemagick dbus-x11 openbox wmctrl
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libfuse2t64 desktop-file-utils file xvfb x11-utils imagemagick dbus-x11 openbox wmctrl xdotool
       - run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
       - run: desktop-file-validate build/linux/upfront.desktop
       - run: go vet . ./planner && go test ./planner && node --test tests/*.mjs
@@ -155,6 +193,17 @@ jobs:
           sleep 5
           import -window root back.png
           wmctrl -l | grep Upfront || { cat sample.log; echo "Opening it again did not bring the window back"; exit 1; }
+          wmctrl -c Upfront
+          sleep 3
+          xdotool key ctrl+shift+space
+          sleep 3
+          import -window root shortcut.png
+          wmctrl -l | grep Upfront || { cat sample.log; echo "The shortcut did not open the window"; exit 1; }
+          xdotool type --delay 60 'Buy stamps'
+          xdotool key Return
+          sleep 4
+          import -window root added.png
+          grep -q 'Buy stamps' "$UPFRONT_TEST_FOLDER/upfront.json" || { cat sample.log; echo "The task from the shortcut was not saved"; exit 1; }
           cat sample.log
           kill $app
           END

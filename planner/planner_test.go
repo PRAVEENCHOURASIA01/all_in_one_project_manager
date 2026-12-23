@@ -361,3 +361,64 @@ func TestReminders(t *testing.T) {
 		}
 	}
 }
+
+func TestStepsLengthsAndChoicesAreKept(t *testing.T) {
+	s, c := open(t)
+	choices := Choices{Rail: "hours", CountAs: "Worked", Goal: 45, Wrapped: "2026-12-22", Focus: Focus{Item: "a", Text: "Project", Goal: 45, Since: 1000, Kept: 500}}
+	check(t, s.PutItem(Item{ID: "a", Text: "Project", Day: "2026-12-23", Time: "16:00", Length: 90, Steps: []Step{{ID: "x", Text: "Outline", Done: true}, {ID: "y", Text: "Write"}}}, Item{ID: "b", Text: "Read", Day: "2026-12-23"}))
+	check(t, s.Set(func(settings *Settings) { settings.Choices = choices }))
+	again, _, err := Open(s.Folder, c.now)
+	check(t, err)
+	data := again.Data()
+	if got := data.Items[0]; got.Length != 90 || len(got.Steps) != 2 || !got.Steps[0].Done || got.Steps[1].Text != "Write" {
+		t.Fatalf("%+v", got)
+	}
+	if data.Items[1].Steps == nil || data.Settings.Choices != choices {
+		t.Fatalf("%+v", data)
+	}
+	for _, bad := range []Item{{ID: "c", Text: "Long", Day: "2026-12-23", Length: 1441}, {ID: "c", Text: "Back", Day: "2026-12-23", Length: -5}, {ID: "c", Text: "Empty", Day: "2026-12-23", Steps: []Step{{ID: "z"}}}} {
+		if s.PutItem(bad) == nil {
+			t.Errorf("%q should not be saved", bad.Text)
+		}
+	}
+}
+
+func TestAFileFromTheSecondVersionStillOpens(t *testing.T) {
+	s, c := open(t)
+	old := `{"version":2,"items":[{"id":"a","text":"Gym","day":"2026-12-23","time":"07:00","done":"","order":1,"repeat":"day 1","next":""}],"notes":[],"numbers":[{"id":"n","name":"Spent","unit":"money","amount":5,"about":"","day":"2026-12-23","at":1}],"settings":{"theme":"plum","name":"Asha","tabs":[],"backupFolder":"","welcomed":true,"remind":-1,"stay":true,"hinted":true}}`
+	check(t, os.WriteFile(filepath.Join(s.Folder, fileName), []byte(old), 0o600))
+	again, message, err := Open(s.Folder, c.now)
+	check(t, err)
+	data := again.Data()
+	want := Choices{Rail: "month", Quick: true, CountAs: "Studied", Goal: 25}
+	if message != "" || data.Items[0].Repeat != "day 1" || data.Items[0].Steps == nil || len(data.Numbers) != 1 || data.Settings.Remind != -1 || !data.Settings.Stay || data.Settings.Choices != want {
+		t.Fatalf("%q %+v", message, data)
+	}
+}
+
+func TestTheFocusTimerEndsOnce(t *testing.T) {
+	s, c := open(t)
+	start := c.at
+	set := func(focus Focus) {
+		check(t, s.Set(func(settings *Settings) { settings.Focus = focus }))
+	}
+	over := func(from, to time.Duration) bool {
+		_, yes := s.FocusOver(start.Add(from), start.Add(to))
+		return yes
+	}
+	if over(0, time.Hour) {
+		t.Fatal("no timer is running")
+	}
+	set(Focus{Goal: 25, Since: start.UnixMilli()})
+	if over(0, 24*time.Minute) || !over(24*time.Minute, 26*time.Minute) || over(26*time.Minute, time.Hour) {
+		t.Fatal("it should end once, after 25 minutes")
+	}
+	set(Focus{Goal: 25, Since: start.UnixMilli(), Kept: (10 * time.Minute).Milliseconds()})
+	if !over(14*time.Minute, 16*time.Minute) {
+		t.Fatal("the 10 minutes before the pause should count")
+	}
+	set(Focus{Goal: 25, Kept: (30 * time.Minute).Milliseconds()})
+	if over(0, time.Hour) {
+		t.Fatal("a paused timer should not end")
+	}
+}

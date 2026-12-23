@@ -10,8 +10,13 @@ import { readNumber, showAmount, keyOf } from './numbers.js';
 import { chartsPage } from './charts.js';
 import { finder } from './find.js';
 import { remind, refresh as refreshReminders } from './remind.js';
+import { ring, updateRing, stepList } from './steps.js';
+import { timeline } from './timeline.js';
+import { focusTimer } from './focus.js';
+import { evening as eveningPage } from './evening.js';
+import { covered } from './cover.js';
 
-const { today, showTime, nameDay } = dates;
+const { today, showTime, showSpan, showLong, nameDay } = dates;
 let now = today();
 let show = { view: 'day', day: now, month: now.slice(0, 7) };
 let page = now.slice(0, 7);
@@ -28,6 +33,7 @@ function render() {
   bar();
   side();
   if (show.view !== 'month') rail();
+  evening.refresh(show.view === 'day' ? show.day : '');
 }
 
 const redraw = from => glide(area, render, from);
@@ -49,7 +55,7 @@ function go(next, morph) {
 planner.onChange(({ kind, outside }) => {
   const gone = tabs.filter(id => !planner.note(id));
   if (gone.length) return gone.forEach(closeTab);
-  if (kind === 'settings' || kind === 'all') { look(); settingsPage(); }
+  if (kind === 'settings' || kind === 'all') { look(); settingsPage(); timer.beat(); }
   if (kind === 'notes' && !outside) return render();
   redraw(landing);
   refreshReminders(complete);
@@ -58,27 +64,43 @@ planner.onChange(({ kind, outside }) => {
 planner.onProblem(text => toast(text));
 let landing;
 
+const openSteps = new Set();
+function toggleSteps(id) {
+  const opens = !openSteps.has(id);
+  opens ? openSteps.add(id) : openSteps.delete(id);
+  redraw();
+  if (opens) stepLists.get($(`[data-key="i:${id}"]`, view))?.focus();
+}
+const stepLists = new WeakMap();
+const stepsDone = id => { const item = planner.item(id); if (item && !item.done) toast(`Every step is done: ${item.text.length > 32 ? `${item.text.slice(0, 31).trim()}…` : item.text}`, 'Finish the task', () => complete(id)); };
+
 function taskRow(item, small) {
   const id = item.id;
   const row = make('li', { class: 'item' },
     make('div', { class: 'line' },
       tick(item.done, () => check(id, row)),
       make('div', { class: 'words', role: 'button', tabIndex: 0, 'aria-label': 'Edit', onclick: () => edit(id, row), onkeydown: event => { if (event.key === 'Enter') { event.preventDefault(); edit(id, row); } } }, make('span')),
-      make('button', { class: 'when', type: 'button', title: 'Change the day or time', onclick: event => chooseWhen(id, event.currentTarget) }),
       make('div', { class: 'tools' },
+        !small && round('steps', 'Break it into steps', () => toggleSteps(id)),
+        !small && round('play', 'Start a timer', event => timer.start(id, event.currentTarget.getBoundingClientRect())),
         !small && round('day', 'Move to another day', event => chooseWhen(id, event.currentTarget)),
-        round('close', 'Remove', () => drop(id)))));
+        round('close', 'Remove', () => drop(id))),
+      make('button', { class: 'when', type: 'button', title: 'Change the day or time', onclick: event => chooseWhen(id, event.currentTarget) })));
+  $('.when', row).before(ring(() => small ? showTask(id) : toggleSteps(id)));
   if (!small) row.addEventListener('pointerdown', event => lift(event, id, row));
   return row;
 }
 
 function updateRow(row, item, place = '') {
   row.classList.toggle('done', !!item.done);
+  row.classList.toggle('stepped', !!item.steps.length);
+  row.classList.toggle('timing', timer.item() === item.id);
+  updateRing($('.ring', row), item, openSteps.has(item.id));
   const check = $('.check', row), words = $('.words span', row), when = $('.when', row), late = planner.late(item, now) && !place;
   check.setAttribute('aria-checked', String(!!item.done));
   check.setAttribute('aria-label', item.text);
   if (words) write(words, item.text);
-  const told = [late ? `from ${nameDay(item.day, now)}` : place === 'when' && !item.done ? nameDay(item.day, now) : '', item.time && !late ? showTime(item.time) : ''].filter(Boolean).join(', ');
+  const told = [late ? `from ${nameDay(item.day, now)}` : place === 'when' && !item.done ? nameDay(item.day, now) : '', item.time && !late ? showSpan(item.time, item.length) : item.length ? showLong(item.length) : ''].filter(Boolean).join(', ');
   const said = `${told}|${item.repeat}`;
   if (when.dataset.said !== said) {
     when.dataset.said = said;
@@ -88,6 +110,18 @@ function updateRow(row, item, place = '') {
   }
   when.hidden = !told && !item.repeat;
   when.classList.toggle('left', late);
+  when.classList.toggle('long', !item.time && !!item.length && !late);
+  row.classList.toggle('dated', !when.hidden);
+  if (!row.closest('.pop')) {
+    const open = openSteps.has(item.id), have = $('.steps', row);
+    if (open && !have) {
+      const list = stepList(item.id, { allDone: () => stepsDone(item.id) });
+      stepLists.set(row, list);
+      $('.line', row).after(list.root);
+      move(list.root, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], smooth);
+    } else if (!open && have) have.remove();
+    if (open) stepLists.get(row).update(item);
+  }
   const old = !place && late && planner.daysLate(item, now) >= 3;
   if (!!$('.old', row) === old) return;
   if (!old) return $('.old', row).remove();
@@ -126,6 +160,7 @@ async function check(id, row) {
 
 async function complete(id) {
   if (!planner.item(id) || planner.item(id).done) return;
+  if (timer.item() === id) timer.stop();
   const after = planner.finish(id);
   await wait(620);
   if (!planner.settling.has(id)) return;
@@ -172,7 +207,7 @@ function dayPage() {
   const open = make('ul', { class: 'tasks' }), done = make('ul', { class: 'tasks' });
   const fold = make('button', { class: 'fold', type: 'button', onclick: () => { showDone = !showDone; redraw(); } }, icon('right'), make('span'));
   const clear = make('div', { class: 'clear' });
-  const root = make('div', {}, make('header', { class: 'top' }, pool.element, make('div', {}, title, under), back), open, clear, fold, done);
+  const root = make('div', {}, make('header', { class: 'top' }, pool.element, make('div', {}, title, under), back), evening.card, open, clear, fold, done);
 
   function update() {
     const { day } = show, list = planner.toDo(day, now), finished = planner.finished(day, now);
@@ -205,7 +240,7 @@ function emptyDay(clear, left, ready, day) {
   }[kind];
   clear.replaceChildren(make('div', { class: 'art' }, icon(kind === 'finished' ? 'tick' : kind === 'first' ? 'list' : 'day')), make('h2', {}, title), make('p', {}, text));
   if (kind === 'first') {
-    clear.append(make('div', { class: 'tries' }, ['Submit report Friday 5pm', 'Call the bank', 'Dentist tomorrow 9:30am'].map(words =>
+    clear.append(make('div', { class: 'tries' }, ['Submit report Friday 5pm', 'Study physics 4pm for 2h', 'Dentist tomorrow 9:30am'].map(words =>
       make('button', { class: 'soft', type: 'button', onclick: () => typeOut(words) }, words))));
   }
 }
@@ -338,11 +373,27 @@ function bar() {
 }
 
 let slabAt;
+const notesBar = $('#open-notes');
+function edges() {
+  notesBar.classList.toggle('before', notesBar.scrollLeft > 2);
+  notesBar.classList.toggle('after', notesBar.scrollLeft + notesBar.clientWidth < notesBar.scrollWidth - 2);
+}
+function placeSlab(tab) {
+  if (tab.parentElement !== notesBar) return { left: tab.offsetLeft, width: tab.offsetWidth };
+  const low = notesBar.offsetLeft, high = low + notesBar.clientWidth, left = tab.offsetLeft - notesBar.scrollLeft;
+  const start = Math.min(high, Math.max(low, left));
+  return { left: start, width: Math.max(0, Math.min(high, left + tab.offsetWidth) - start) };
+}
+let slabTab;
 function slideSlab() {
-  $('#tabs').classList.toggle('packed', $('#tabs').scrollWidth > $('#tabs').clientWidth + 1);
-  const tab = $('#tabs .tab[aria-current]'), slab = $('#slab');
+  const strip = $('#tabs'), tab = $('.tab[aria-current]', strip), slab = $('#slab');
+  strip.classList.remove('packed');
+  strip.classList.toggle('packed', notesBar.scrollWidth > notesBar.clientWidth + 1);
+  if (tab && tab !== slabTab && tab.parentElement === notesBar) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  slabTab = tab;
+  edges();
   if (!tab) return;
-  const to = { left: tab.offsetLeft, width: tab.offsetWidth }, from = slabAt;
+  const to = placeSlab(tab), from = slabAt;
   if (from?.left === to.left && from.width === to.width) return;
   slabAt = to;
   slab.style.left = `${to.left}px`;
@@ -352,8 +403,15 @@ function slideSlab() {
   const start = Math.min(from.left, to.left), end = Math.max(from.left + from.width, to.left + to.width);
   const far = Math.abs(from.left - to.left) > 8;
   move(slab, far ? [{ ...box(from), easing: 'cubic-bezier(.5, 0, .6, 1)' }, { ...box({ left: start, width: end - start }), offset: .3, easing: smooth.easing }, box(to)] : [box(from), box(to)], far ? { duration: smooth.duration + 90, easing: 'linear' } : smooth);
-  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+notesBar.addEventListener('scroll', () => {
+  edges();
+  const tab = $('.tab[aria-current]', notesBar);
+  if (!tab) return;
+  slabAt = placeSlab(tab);
+  Object.assign($('#slab').style, { left: `${slabAt.left}px`, width: `${slabAt.width}px` });
+}, { passive: true });
+notesBar.addEventListener('wheel', event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) notesBar.scrollLeft += event.deltaY; }, { passive: true });
 addEventListener('resize', () => { slabAt = undefined; slideSlab(); });
 
 let nextShown = '';
@@ -411,7 +469,35 @@ function daysGrid(grid, month, picked, choose, dots) {
   });
 }
 
+const hours = timeline({
+  now: () => now, lift, toast, closePop, openTask,
+  openPop: (...all) => openPop(...all),
+  readTask: (typed, day) => readTask(typed, { day }),
+  turn(count) {
+    const day = dates.addDays(show.day, count);
+    if (show.view === 'day') return go({ day });
+    show = { ...show, day };
+    page = day.slice(0, 7);
+    rail();
+  },
+});
+$('.rail').append(hours.root);
+
+function railWay(rail_) {
+  if (planner.settings.rail === rail_) return;
+  keep({ rail: rail_ });
+  hours.home();
+  rail();
+  move(rail_ === 'hours' ? hours.root : $('.rail .scroll'), [{ opacity: 0, transform: `translateX(${rail_ === 'hours' ? 30 : -30}px)` }, { opacity: 1, transform: 'none' }], smooth);
+}
+for (const button of $('#rail-way').children) button.addEventListener('click', () => railWay(button.value));
+
 function rail() {
+  const byHours = planner.settings.rail === 'hours';
+  for (const button of $('#rail-way').children) button.setAttribute('aria-checked', String((button.value === 'hours') === byHours));
+  $('.rail .scroll').hidden = byHours;
+  hours.root.hidden = !byHours;
+  if (byHours) return hours.update(show.day);
   write($('#mini-title'), dates.monthYear(`${page}-01`));
   daysGrid($('#mini-days'), page, show.view === 'day' ? show.day : '', day => go({ view: 'day', day }), true);
   const groups = planner.comingUp(7, now), soon = $('#soon');
@@ -552,7 +638,7 @@ function understand() {
     const got = readNumber(typed, { now, day, known: planner.allCharts(), eager: show.view === 'charts' });
     if (got) return { ...got, ...chosen?.day && { day: chosen.day }, number: true };
   }
-  const got = plain ? { text: typed.trim().replace(/\s+/g, ' '), day, time: '', repeat: '', marks: [] } : readTask(typed, { day });
+  const got = plain ? { text: typed.trim().replace(/\s+/g, ' '), day, time: '', length: 0, repeat: '', marks: [] } : readTask(typed, { day });
   return { ...got, ...chosen };
 }
 
@@ -568,7 +654,7 @@ function preview() {
   }
   marks.replaceChildren(...parts, typed.slice(end));
   marks.scrollLeft = box.scrollLeft;
-  const day = $('#add-day'), time = $('#add-time'), said = nameDay(got.day, now), was = day.dataset.said, hour = got.time ? showTime(got.time) : 'Add a time';
+  const day = $('#add-day'), time = $('#add-time'), said = nameDay(got.day, now), was = day.dataset.said, hour = got.time ? showSpan(got.time, got.length) : got.length ? `Takes ${showLong(got.length)}` : 'Add a time';
   day.dataset.said = said;
   day.replaceChildren(icon('day'), said);
   day.classList.toggle('set', got.day !== now);
@@ -576,7 +662,7 @@ function preview() {
   if (time.dataset.said && time.dataset.said !== hour) bump(time);
   time.dataset.said = hour;
   time.replaceChildren(icon('clock'), hour);
-  time.classList.toggle('set', !!got.time);
+  time.classList.toggle('set', !!(got.time || got.length));
   const again = $('#add-repeat'), number = $('#add-number');
   const rule = got.repeat ? say(got.repeat) : 'Repeat';
   if (again.dataset.said && again.dataset.said !== rule) bump(again);
@@ -598,21 +684,23 @@ function preview() {
 function add(event) {
   event.preventDefault();
   const got = understand();
-  if (got.number) return addNumber(got);
+  if (got.number) { addNumber(got); return leaveQuick(); }
   if (!got.text) return shake(adding);
   const from = $('.field', adding).getBoundingClientRect(), words = $('.typed').getBoundingClientRect();
   box.value = '';
   preview();
   const inSight = show.view === 'day' && got.day === show.day, id = crypto.randomUUID();
   if (inSight) landing = new Map([[`i:${id}`, from]]);
-  const item = planner.addItem({ id, text: got.text, day: got.day, time: got.time, repeat: got.repeat });
+  const item = planner.addItem({ id, text: got.text, day: got.day, time: got.time, repeat: got.repeat, length: got.length });
   hintReminders(item);
+  leaveQuick();
   landing = undefined;
   if (inSight) $(`[data-key="i:${id}"]`, view)?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
   else send(item, words);
 }
 
 async function send(item, from) {
+  if (planner.settings.rail === 'hours' && show.view !== 'month') return toast(`Added to ${nameDay(item.day, now)}`, 'Show', () => go({ view: 'day', day: item.day }));
   const targets = show.view === 'month' ? [`.square[data-drop="${item.day}"]`] : [`#mini-days [data-drop="${item.day}"]`];
   const target = $(targets[0]) ?? (item.day === now ? $('#tab-day') : show.view === 'month' ? $('#tab-month') : $('#mini-next'));
   const card = make('div', {}, item.text);
@@ -665,6 +753,7 @@ box.addEventListener('keydown', event => {
   box.value = '';
   preview();
   box.blur();
+  leaveQuick(true);
 });
 $('#add-plain').addEventListener('click', () => { if (understand().number) { asTask = true; chosen = undefined; } else plain = true; preview(); box.focus(); });
 $('#add-number').addEventListener('click', () => box.focus());
@@ -675,6 +764,7 @@ const chooseWhen = (id, anchor) => {
   whenPop(anchor, item, async change => {
     const from = row?.getBoundingClientRect();
     const leaves = change.day && change.day !== show.day && !(show.day === now && change.day < now) && show.view === 'day';
+    if (covered()) return planner.editItem(id, change);
     if (leaves && row) row.dataset.gone = 'quiet';
     planner.editItem(id, change);
     if (leaves) send(planner.item(id), from);
@@ -698,8 +788,39 @@ function whenPop(anchor, item, change, after) {
     make('div', { class: 'choices' }, (item.number ? [['Today', now], ['Yesterday', dates.addDays(now, -1)]] : [['Today', now], ['Tomorrow', dates.addDays(now, 1)], ['Next week', nextWeek]]).map(([name, day]) => make('button', { class: 'soft', type: 'button', onclick: () => pick(day) }, name))),
     make('div', { class: 'mini' }, make('header', {}, title, round('left', 'Month before', () => turn(-1)), round('right', 'Month after', () => turn(1))), make('div', { class: 'week', 'aria-hidden': 'true' }, initials()), grid),
     !item.number && make('div', { class: 'clock' }, icon('clock'), time, item.time && none),
+    !item.number && lengthLine(item, change),
     !item.number && repeatLine(item, change)));
   if (anchor.id === 'add-time') time.focus();
+}
+
+function lengthLine(item, change) {
+  let length = item.length ?? 0;
+  const some = [...new Set([15, 30, 45, 60, 90, 120, ...length ? [length] : []])].sort((a, b) => a - b);
+  const words = minutes => minutes < 60 ? `${minutes}m` : minutes % 60 === 0 ? `${minutes / 60}h` : minutes % 60 === 30 ? `${Math.floor(minutes / 60)}½h` : `${Math.floor(minutes / 60)}h${minutes % 60}`;
+  const draw = () => { for (const button of list.children) button.setAttribute('aria-pressed', String(Number(button.value) === length)); };
+  const list = make('div', { class: 'letters long', role: 'group', 'aria-label': 'How long it takes' }, some.map(minutes => make('button', { type: 'button', value: String(minutes), 'aria-label': showLong(minutes), title: showLong(minutes), onclick: () => { length = length === minutes ? 0 : minutes; draw(); change({ length }); } }, words(minutes))));
+  draw();
+  return make('div', { class: 'takes' }, make('small', {}, 'Takes'), list);
+}
+
+function openTask(id, anchor) {
+  const item = planner.item(id);
+  if (!item) return;
+  const title = make('h2'), told = make('p'), steps = stepList(id, { mark: 'o', allDone: () => stepsDone(id) });
+  const start = make('button', { class: 'soft main', type: 'button', onclick: () => { closePop(); timer.start(id, anchor.getBoundingClientRect()); } }, icon('play'), 'Start timer');
+  const done = make('button', { class: 'soft', type: 'button', onclick: () => { closePop(); planner.item(id).done ? planner.unfinish(id) : complete(id); } });
+  const update = () => {
+    const shown = planner.item(id);
+    if (!shown) return closePop();
+    write(title, shown.text);
+    write(told, [nameDay(shown.day, now), shown.time && showSpan(shown.time, shown.length), shown.repeat && say(shown.repeat)].filter(Boolean).join(', '));
+    write(done, shown.done ? 'Not done' : 'Done');
+    start.hidden = !!shown.done;
+    steps.update(shown);
+  };
+  update();
+  openPop(anchor, make('div', { class: 'pop taskroom' }, title, told, make('div', { class: 'acts' }, start, done), lengthLine(item, change => planner.editItem(id, change)), steps.root,
+    make('div', { class: 'acts' }, make('button', { class: 'soft', type: 'button', onclick: () => { const near = anchor.isConnected ? anchor : $('.rail'); closePop(); whenPop(near, planner.item(id), change => planner.editItem(id, change)); } }, 'Change time'), make('button', { class: 'soft', type: 'button', onclick: () => { closePop(); drop(id); } }, 'Remove'))), update);
 }
 
 function repeatLine(item, change) {
@@ -756,7 +877,7 @@ function keepInside() {
 }
 
 let pop;
-function openPop(anchor, element, update) {
+function openPop(anchor, element, update, leave) {
   const again = pop?.anchor === anchor;
   closePop();
   if (again) return;
@@ -766,13 +887,14 @@ function openPop(anchor, element, update) {
   const left = Math.max(edge, Math.min(innerWidth - size.width - edge, tall ? (at.right + size.width + 8 < innerWidth ? at.right + 6 : at.left - size.width - 6) : at.left + at.width / 2 - size.width / 2));
   const top = tall ? Math.max(edge, Math.min(innerHeight - size.height - edge, at.top)) : below ? at.bottom + 8 : Math.max(edge, at.top - size.height - 8);
   Object.assign(element.style, { left: `${left}px`, top: `${top}px`, transformOrigin: `${at.left + at.width / 2 - left}px ${at.top + at.height / 2 - top}px` });
-  pop = { anchor, element, update };
+  pop = { anchor, element, update, leave };
   move(element, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], smooth);
 }
 function closePop(focus) {
   if (!pop) return;
-  const { element, anchor } = pop;
+  const { element, anchor, leave } = pop;
   pop = undefined;
+  leave?.();
   if (focus && anchor.isConnected) anchor.focus();
   element.inert = true;
   move(element, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.95)' }], quick, { fill: 'forwards' }).finished.finally(() => element.remove());
@@ -780,7 +902,7 @@ function closePop(focus) {
 addEventListener('pointerdown', event => { if (pop && !pop.element.contains(event.target) && !pop.anchor.contains(event.target)) closePop(); }, true);
 
 function lift(event, id, row) {
-  if (event.button || event.target.closest('input, .check, .when, .tools, .old')) return;
+  if (event.button || event.target.closest('input, .check, .when, .tools, .old, .steps, .ring, .edge')) return;
   const start = { x: event.clientX, y: event.clientY };
   let held;
 
@@ -820,11 +942,12 @@ function pickUp(row, start, id) {
   card.classList.add('lifted');
   card.removeAttribute('data-key');
   $('.old', card)?.remove();
+  $('.steps', card)?.remove();
   Object.assign(card.style, { left: `${at.left}px`, top: `${at.top}px`, width: `${at.width}px` });
   $('.flying').append(card);
   row.classList.add('held');
-  let x = 0, y = 0, frame, over, scale = 1;
-  const grab = start.x - at.left;
+  let x = 0, y = 0, frame, over, spot, scale = 1;
+  const grab = start.x - at.left, down = row.classList.contains('block') ? start.y - at.top : 6;
 
   const draw = () => {
     frame = undefined;
@@ -833,9 +956,10 @@ function pickUp(row, start, id) {
     card.style.transformOrigin = `${grab}px ${at.height / 2}px`;
     card.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
     const edge = view.getBoundingClientRect(), pointer = start.y + y;
-    const roll = over ? 0 : pointer < edge.top + 30 ? -7 : pointer > edge.bottom - 30 ? 7 : 0;
+    const roll = over || spot ? 0 : pointer < edge.top + 30 ? -7 : pointer > edge.bottom - 30 ? 7 : 0;
     if (roll) view.scrollTop += roll;
-    if (Math.abs(want - scale) > .004 || roll) frame = requestAnimationFrame(draw);
+    if (spot?.rolling) spot = hours.aim(start.y + y, item, down);
+    if (Math.abs(want - scale) > .004 || roll || spot?.rolling) frame = requestAnimationFrame(draw);
   };
 
   return {
@@ -843,23 +967,37 @@ function pickUp(row, start, id) {
       x = px - start.x;
       y = py - start.y;
       frame ??= requestAnimationFrame(draw);
-      const under = document.elementFromPoint(px, py)?.closest('[data-drop]');
+      const beneath = document.elementFromPoint(px, py), under = beneath?.closest('[data-drop]');
+      if (beneath?.closest('#rail-way [value=hours]')) railWay('hours');
+      if (beneath?.closest('.hours-scroll')) spot = hours.aim(py, item, down);
+      else if (spot) { spot = undefined; hours.away(); }
+      card.classList.toggle('aiming', !!spot);
       if (under !== over) {
         over?.classList.remove('over');
         over = under;
         over?.classList.add('over');
         frame ??= requestAnimationFrame(draw);
       }
-      if (!sorts || over) return;
+      if (!sorts || over || spot) return;
       const rows = [...list.children].filter(other => other !== row && sortable(other));
       const next = rows.find(other => { const box = other.getBoundingClientRect(); return py < box.top + box.height / 2; });
-      const spot = next ?? null;
-      if (spot === row.nextElementSibling || (!spot && list.lastElementChild === row)) return;
-      glide(list, () => list.insertBefore(row, spot));
+      const place = next ?? null;
+      if (place === row.nextElementSibling || (!place && list.lastElementChild === row)) return;
+      glide(list, () => list.insertBefore(row, place));
     },
     async let(dropped) {
       cancelAnimationFrame(frame);
       over?.classList.remove('over');
+      hours.away();
+      if (dropped && spot) {
+        const { day, time, length } = spot, before = { day: item.day, time: item.time, length: item.length };
+        card.remove();
+        row.classList.remove('held');
+        if (day === before.day && time === before.time && length === before.length) return;
+        planner.editItem(id, { day, time, length });
+        hours.landed(id);
+        return toast(`${short(item.text, 30)}: ${showSpan(time, length)}`, 'Undo', () => planner.item(id) && planner.editItem(id, before));
+      }
       const day = over?.dataset.drop === 'today' ? now : over?.dataset.drop;
       if (dropped && day && day !== item.day) {
         row.dataset.gone = 'quiet';
@@ -920,8 +1058,19 @@ function settingsPage() {
   if (!times.children.length) times.append(...[[-1, 'Never'], [0, 'On time'], [10, '10 min before'], [30, '30 min'], [60, '1 hour']].map(([value, words]) => make('button', { type: 'button', role: 'radio', value: String(value), onclick: () => setReminders({ remind: value }) }, words)));
   for (const button of times.children) button.setAttribute('aria-checked', String(Number(button.value) === minutes));
   $('#stay').checked = stay;
+  const keys = planner.about.shortcut.replaceAll('+', ' + ');
+  $('#quick').checked = planner.settings.quick && !!keys;
+  $('#quick').disabled = !keys;
+  write($('#quick-how'), keys ? `Press ${keys} anywhere, type it, press Enter and carry on.` : 'Your kind of Linux desktop does not let apps do this.');
   $('#stay').disabled = minutes < 0;
   write($('#stay-where'), { darwin: 'Upfront stays in the Dock until you quit it.', linux: 'Upfront keeps running. Open it again to bring the window back.' }[planner.about.system] ?? 'Upfront stays next to the clock until you quit it there.');
+}
+
+const CHOICES = ['rail', 'quick', 'wrapped', 'countAs', 'goal', 'focus'];
+function keep(change) {
+  const { settings } = planner, before = Object.fromEntries(Object.keys(change).map(name => [name, settings[name]]));
+  Object.assign(settings, change);
+  return backend.setChoices(Object.fromEntries(CHOICES.map(name => [name, settings[name]]))).catch(error => { Object.assign(settings, before); render(); settingsPage(); problem(error); });
 }
 
 function backupsPage({ folder, problem: trouble, list }) {
@@ -973,6 +1122,7 @@ $('#autostart').addEventListener('change', event => {
   backend.setAutostart(checked).catch(error => { planner.about.autostart = event.target.checked = !checked; problem(error); });
 });
 
+$('#quick').addEventListener('change', event => keep({ quick: event.target.checked }));
 $('#stay').addEventListener('change', event => setReminders({ stay: event.target.checked, hinted: true }));
 
 $('#tab-charts').addEventListener('click', () => turnTo('charts'));
@@ -986,8 +1136,9 @@ $('#new-note').addEventListener('click', () => newNote());
 $('.rail .week').append(...initials());
 
 addEventListener('keydown', event => {
-  if ((event.metaKey || event.ctrlKey) && ['f', 'k'].includes(event.key.toLowerCase())) { event.preventDefault(); return $('#settings').open || $('.meet') || openFind(); }
+  if ((event.metaKey || event.ctrlKey) && ['f', 'k'].includes(event.key.toLowerCase())) { event.preventDefault(); return $('#settings').open || $('.meet') || covered() || openFind(); }
   if (event.key === 'Escape' && pop) { event.preventDefault(); return closePop(true); }
+  if (covered()) { if (event.key === 'Escape') { event.preventDefault(); covered().away(); } return; }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n') { event.preventDefault(); return box.focus(); }
   if ((event.metaKey || event.ctrlKey) && event.key >= '1' && event.key <= '9') { event.preventDefault(); const place = tabOrder()[event.key - 1]; return place && turnTo(place); }
   if (event.ctrlKey && event.key === 'Tab') { event.preventDefault(); const places = tabOrder(), at = places.indexOf(tabOf(show)); return turnTo(places.at((at + (event.shiftKey ? -1 : 1)) % places.length)); }
@@ -995,6 +1146,26 @@ addEventListener('keydown', event => {
   if (busy || event.metaKey || event.ctrlKey || event.altKey || event.isComposing || event.key.length !== 1 || event.key === ' ') return;
   box.focus();
 });
+
+let fromAway = false;
+function quickAdd(back) {
+  if ($('.meet')) return;
+  for (const dialog of [$('#settings'), $('#find')]) if (dialog.open) dialog.close();
+  closePop();
+  covered()?.away(true);
+  fromAway = !!back;
+  box.focus();
+  move(adding, [{ transform: 'scale(.97)' }, { transform: 'none' }], lively);
+  if (fromAway) box.placeholder = 'Type it, press Enter, carry on';
+}
+async function leaveQuick(now_) {
+  if (!fromAway) return;
+  fromAway = false;
+  if (!now_) await wait(700);
+  bar();
+  backend.goBack().catch(() => {});
+}
+addEventListener('pointerdown', () => { if (fromAway) { fromAway = false; bar(); } }, true);
 
 function tomorrow() {
   if (today() === now) return;
@@ -1009,6 +1180,9 @@ setInterval(tomorrow, 20000);
 addEventListener('focus', tomorrow);
 document.addEventListener('visibilitychange', tomorrow);
 
+let marked = '';
+const timer = focusTimer({ keep, complete, toast, showChart: () => turnTo('charts'), changed: () => { if (marked !== timer.item()) { marked = timer.item(); redraw(); } } });
+const evening = eveningPage({ now: () => now, keep, toast, chooseWhen, check, drop });
 Object.assign(pages, { day: dayPage(), month: monthPage(), note: notePage(), charts: chartsPage({ now: () => now, openPop, closePop, toast, typeOut, readIn: (typed, day) => readNumber(typed, { now, day, known: planner.allCharts(), eager: true }) }) });
 
 async function reach(id, from = view) {
@@ -1048,5 +1222,9 @@ else meet(setName);
 if (planner.about.message) toast(planner.about.message, 'OK', () => {});
 backend.on('dropped', files => show.view === 'note' ? pages.note.link(files) : newNote(files));
 backend.on('due', list => remind(list, complete));
-backend.on('open', showTask);
-setInterval(() => { upNext(); refreshReminders(complete); }, 15000);
+backend.on('open', id => { covered()?.away(true); showTask(id); });
+backend.on('quick', quickAdd);
+backend.on('focus-over', () => timer.beat());
+timer.beat();
+document.addEventListener('visibilitychange', () => document.hidden || timer.beat());
+setInterval(() => { upNext(); refreshReminders(complete); if (show.view !== 'month') rail(); evening.refresh(show.view === 'day' ? show.day : ''); }, 15000);

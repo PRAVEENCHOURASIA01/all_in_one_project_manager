@@ -5,6 +5,7 @@ import (
 	goruntime "runtime"
 	"time"
 
+	"github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/planner"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
@@ -43,19 +44,33 @@ func (p *Planner) remind() {
 	for range time.Tick(5 * time.Second) {
 		now := time.Now().Round(0)
 		due := p.store.Due(last, now)
+		focus, over := p.store.FocusOver(last, now)
 		last = now
+		if over {
+			p.app.Event.Emit("focus-over")
+			p.tell(planner.Reminder{ID: focus.Item, Text: "Time’s up", At: now}, focus.Text)
+		}
 		if len(due) == 0 {
 			continue
 		}
 		p.app.Event.Emit("due", due)
-		if p.alerts == nil || p.main.IsVisible() && p.main.IsFocused() {
-			continue
-		}
 		for _, reminder := range due {
-			if err := p.alerts.SendNotification(notifications.NotificationOptions{ID: reminder.ID, Title: reminder.Text, Body: reminder.When(now)}); err != nil {
-				p.app.Logger.Warn("a notification was not shown", "reason", err)
-			}
+			p.tell(reminder, reminder.When(now))
 		}
+	}
+}
+
+func (p *Planner) inFront() bool { return p.main.IsVisible() && p.main.IsFocused() }
+
+func (p *Planner) tell(reminder planner.Reminder, body string) {
+	if p.alerts == nil || p.inFront() {
+		return
+	}
+	if reminder.ID == "" {
+		reminder.ID = "upfront"
+	}
+	if err := p.alerts.SendNotification(notifications.NotificationOptions{ID: reminder.ID, Title: reminder.Text, Body: body}); err != nil {
+		p.app.Logger.Warn("a notification was not shown", "reason", err)
 	}
 }
 

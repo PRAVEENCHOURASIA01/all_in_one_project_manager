@@ -64,7 +64,7 @@ const DAYS = `(?:${LONG_DAY}|${SHORT_DAY})s?`;
 const COUNT = '(\\d{1,2}|other|second|2nd|two|three|four|five|six|seven|eight|nine|ten)';
 const COUNTS = { other: 2, second: 2, '2nd': 2, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const count = word => word ? COUNTS[word.trim().toLowerCase()] ?? Number(word) : 1;
-const LAST = '(?=\\s*(?:$|[,.!]|(?:at|on|by|from|starting|in the)\\b|\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)\\b|\\d{1,2}:\\d\\d|noon\\b))';
+const LAST = '(?=\\s*(?:$|[,.!]|(?:at|on|by|from|for|starting|in the)\\b|\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)?\\s*(?:-|–|to|until|till)\\s*\\d{1,2}(?::\\d\\d|(?::\\d\\d)?\\s*(?:am|pm))\\b|\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)\\b|\\d{1,2}:\\d\\d|noon\\b))';
 const list = text => text.toLowerCase().match(new RegExp(`${LONG_DAY}|${SHORT_DAY}`, 'g')).map(word => DAY_WORDS.indexOf(word.slice(0, 3)));
 const RULES = [
   [`\\b(?:every|each)\\s+(?:single\\s+)?(day|morning|evening|night)\\b`, m => ({ rule: () => 'day 1', time: { morning: '08:00', evening: '18:00', night: '20:00' }[m[1].toLowerCase()] })],

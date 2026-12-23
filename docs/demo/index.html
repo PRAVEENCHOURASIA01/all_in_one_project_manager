@@ -36,20 +36,24 @@
   <symbol id="chart" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-10" stroke-width="3"/></symbol>
   <symbol id="find-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/></symbol>
   <symbol id="bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5ZM10.3 20.5h3.4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8.5 6.2v11.6a.8.8 0 0 0 1.2.7l9-5.8a.8.8 0 0 0 0-1.4l-9-5.8a.8.8 0 0 0-1.2.7Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11" stroke-width="2.8"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M19 10h-5V5M5 14h5v5M14 10l5.5-5.5M10 14l-5.5 5.5"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M19 14.2A7.5 7.5 0 0 1 9.8 5a7.5 7.5 0 1 0 9.2 9.2Z"/></symbol>
+  <symbol id="steps" viewBox="0 0 24 24"><path d="m4.5 7 1.4 1.4L8.5 5.5M12 7h7.5M4.5 13l1.4 1.4 2.6-2.9M12 13h7.5M6 19h.01M12 19h7.5"/></symbol>
   <symbol id="note" viewBox="0 0 24 24"><path d="M6 4.5h8.5L18.5 9v8.5a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2V6A1.5 1.5 0 0 1 6 4.5ZM8.5 12h6.5M8.5 15.5h4"/></symbol>
 </svg>
 
 <header id="top">
   <button id="who" type="button" title="Change your name"><small id="greeting"></small><b id="name"></b></button>
-  <nav id="tabs" aria-label="Tabs">
+  <div id="strip"><nav id="tabs" aria-label="Tabs">
     <i id="slab"></i>
-    <button class="tab" id="tab-day" type="button" data-drop="today"><svg><use href="#list"/></svg><span>To do</span><small></small></button>
-    <button class="tab" id="tab-month" type="button"><i class="leaf"></i><span>Calendar</span></button>
-    <button class="tab" id="tab-charts" type="button"><svg><use href="#chart"/></svg><span>Charts</span></button>
+    <button class="tab" id="tab-day" type="button" title="To do" data-drop="today"><svg><use href="#list"/></svg><span>To do</span><small></small></button>
+    <button class="tab" id="tab-month" type="button" title="Calendar"><i class="leaf"></i><span>Calendar</span></button>
+    <button class="tab" id="tab-charts" type="button" title="Charts"><svg><use href="#chart"/></svg><span>Charts</span></button>
     <div id="open-notes"></div>
-    <button class="round" id="new-tab" type="button" aria-label="New note" title="New note"><svg><use href="#plus"/></svg></button>
-  </nav>
-  <div id="upnext" hidden></div>
+  </nav><button class="round" id="new-tab" type="button" aria-label="New note" title="New note"><svg><use href="#plus"/></svg></button></div>
+  <div id="ahead"><div id="upnext" hidden></div><div class="tile" id="timing" hidden></div></div>
   <button class="tile" id="open-find" type="button" aria-label="Find anything" title="Find anything"><svg><use href="#find-icon"/></svg></button>
 </header>
 
@@ -81,6 +85,7 @@
 </main>
 
 <section class="rail glass" aria-label="Calendar">
+  <div class="choice" id="rail-way" role="radiogroup" aria-label="Show"><button type="button" role="radio" value="month">Month</button><button type="button" role="radio" value="hours">Hours</button></div>
   <div class="scroll">
     <div class="mini">
       <header>
@@ -107,6 +112,7 @@
     <label class="row"><span>Keep reminding me after I close the window<small id="stay-where"></small></span><input type="checkbox" class="switch" id="stay"></label>
     <h2>On this computer</h2>
     <label class="row"><span>Open Upfront when the computer starts<small>So your day is there before you look for it.</small></span><input type="checkbox" class="switch" id="autostart"></label>
+    <label class="row" id="quick-row"><span>Add a task from any app<small id="quick-how"></small></span><input type="checkbox" class="switch" id="quick"></label>
     <h2>Backups</h2>
     <div id="backups"></div>
   </div>

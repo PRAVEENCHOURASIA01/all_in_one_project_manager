@@ -2,7 +2,7 @@ import { DAY_WORDS, LONG_DAY, SHORT_DAY, language, read, today, toDay, toDate, a
 
 const VERBS = {
   spent: 'money', paid: 'money', earned: 'money', saved: 'money',
-  studied: 'min', revised: 'min', 'worked out': 'min', worked: 'min', slept: 'min', practised: 'min', practiced: 'min', exercised: 'min', trained: 'min', meditated: 'min', coded: 'min',
+  studied: 'min', revised: 'min', 'worked out': 'min', worked: 'min', slept: 'min', practised: 'min', practiced: 'min', exercised: 'min', trained: 'min', meditated: 'min', coded: 'min', focused: 'min',
   ran: 'km', walked: 'km', jogged: 'km', cycled: 'km', swam: 'km', drank: '', ate: '', did: '',
 };
 const LEVELS = ['weight', 'mood', 'temperature', 'marks', 'pulse', 'sugar', 'waist', 'height', 'score', 'grade', 'balance', 'energy'];
