@@ -58,7 +58,7 @@ func wallFiles(text string) []File {
 	_, nodes := readWall(text)
 	for _, node := range nodes {
 		full, _ := node["file"].(string)
-		if node["type"] == "file" && (filepath.IsAbs(full) || windowsDrive.MatchString(full)) {
+		if node["type"] == "file" && (strings.HasPrefix(full, "/") || filepath.IsAbs(full) || windowsDrive.MatchString(full)) {
 			files = append(files, File{Path: full, Name: lastPart(full)})
 		}
 	}

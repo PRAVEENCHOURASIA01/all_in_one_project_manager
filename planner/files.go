@@ -675,6 +675,9 @@ func (s *Store) Gather() (Changes, error) {
 				}
 				if sum(old.content(dir, pathOf)) != filed.Notes[id].Own && old.Updated > change.file.mod && !moved {
 					s.keepVersion(read, true)
+					if _, ok := filed.Notes[id]; !ok {
+						filed.Notes[id] = place{change.file.path, sum(change.raw), "", change.file.size, change.file.mod}
+					}
 					return
 				}
 				if old.Text != read.Text {

@@ -11,11 +11,16 @@ Your tasks, reminders, calendar, charts and notes in one window. Free, works off
 - In the evening, move what is left to tomorrow with one click.
 - Press Option+Shift+Space on a Mac, or Ctrl+Shift+Space on Windows, to add a task from any app. This works on Linux with X11, not with Wayland.
 - Type "spent 450 food" or "studied 3h" and a chart draws itself.
-- Search every task, note, linked file and chart with Cmd+F or Ctrl+F.
+- Search every task, note and chart with Cmd+F or Ctrl+F. It also looks inside linked PDF, Word and text files.
 - To do, calendar, charts and notes sit in tabs at the top.
 - Drag a task onto a day to move it.
 - Link files to a note. The files stay where they are.
-- Seven looks, and a backup every day you use it.
+- Write notes with headings, checklists, tables, pictures, drawings, maths and code. Each one is saved as an ordinary Markdown file.
+- Sort notes into notebooks, add tags, link them to each other and see them on a map.
+- Put cards, notes and pictures on a whiteboard. Open a note as a mind map or as slides, or have it read aloud.
+- Practise with flashcards made from your notes.
+- Bring notes in from Notion, Obsidian or a folder, and save everything as one zip file.
+- Seven looks, or your own background: black, white, any colour or a mix. A backup is made every day you use it.
 
 No account, no ads, no tracking.
 

@@ -305,6 +305,27 @@ func TestLosingTheListOfFiles(t *testing.T) {
 	same(t, look(t, root), map[string]string{"Plan.md": "a\n", "no title.md": "no title\n"})
 }
 
+func TestLosingTheListWithNewerNotes(t *testing.T) {
+	s, c, root := fresh(t)
+	later := time.Now().Add(48 * time.Hour).UnixMilli()
+	check(t, s.PutBook(Book{ID: "b", Name: "Physics", Colour: "#4a78d6"}))
+	check(t, s.PutNote(Note{ID: "1", Title: "Light", Book: "b", Text: "Hello", Updated: later}))
+	check(t, s.FileNotes())
+	outside(t, filepath.Join(root, "Physics", "Light.md"), "An older text", time.Now())
+	check(t, os.Remove(filepath.Join(s.Folder, "filed.json")))
+	s, _, err := Open(s.Folder, c.now)
+	check(t, err)
+	_, err = s.Gather()
+	check(t, err)
+	check(t, s.FileNotes())
+	_, err = s.Gather()
+	check(t, err)
+	if len(s.Data().Notes) != 1 || note(s, "1").Text != "Hello" {
+		t.Errorf("got %+v", s.Data().Notes)
+	}
+	same(t, look(t, root), map[string]string{"Physics/Light.md": "Hello\n"})
+}
+
 func TestRestoringPutsFilesAside(t *testing.T) {
 	s, c, root := fresh(t)
 	check(t, s.PutNote(Note{ID: "1", Title: "Plan", Text: "a"}))

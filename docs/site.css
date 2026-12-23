@@ -387,3 +387,6 @@ dialog[open]::backdrop { animation: fade .25s; }
   .look:nth-child(2) { clip-path: inset(0 0 0 50%); }
   .look:nth-child(2) b, .look:nth-child(n + 3) { visibility: hidden; }
 }
+
+.sketch svg { width: 100%; max-width: 320px; height: auto; margin: auto; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.sketch .full { fill: color-mix(in srgb, var(--accent) 16%, transparent); }

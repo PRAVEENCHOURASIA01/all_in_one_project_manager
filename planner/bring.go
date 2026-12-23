@@ -119,7 +119,7 @@ func (b *bringer) take(inside, disk string, size int64, changed time.Time, open 
 	}
 	when := int64(0)
 	if changed.Year() > 1990 {
-		when = changed.UnixMilli()
+		when = min(changed.UnixMilli(), time.Now().UnixMilli())
 	}
 	b.got.Pages = append(b.got.Pages, Page{Path: inside, Text: strings.ReplaceAll(strings.TrimPrefix(text, "\ufeff"), "\r\n", "\n"), Changed: when})
 	return nil
