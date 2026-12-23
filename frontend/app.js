@@ -1136,6 +1136,7 @@ $('#new-note').addEventListener('click', () => newNote());
 $('.rail .week').append(...initials());
 
 addEventListener('keydown', event => {
+  if (event.metaKey && event.ctrlKey) return;
   if ((event.metaKey || event.ctrlKey) && ['f', 'k'].includes(event.key.toLowerCase())) { event.preventDefault(); return $('#settings').open || $('.meet') || covered() || openFind(); }
   if (event.key === 'Escape' && pop) { event.preventDefault(); return closePop(true); }
   if (covered()) { if (event.key === 'Escape') { event.preventDefault(); covered().away(); } return; }
