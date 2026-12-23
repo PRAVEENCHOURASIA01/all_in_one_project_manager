@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/planner"
@@ -41,6 +42,8 @@ type Planner struct {
 	message string
 	testing bool
 	from    string
+	full    atomic.Bool
+	next    atomic.Value
 }
 
 type Start struct {
@@ -49,6 +52,7 @@ type Start struct {
 	Message   string `json:"message"`
 	Autostart bool   `json:"autostart"`
 	Shortcut  string `json:"shortcut"`
+	Full      bool   `json:"full"`
 }
 
 func (p *Planner) Load() Start {
@@ -56,7 +60,7 @@ func (p *Planner) Load() Start {
 	if _, file := appImage(); file != "" {
 		on = planner.StartsAlone(file)
 	}
-	return Start{p.store.Data(), goruntime.GOOS, p.message, on, shortcut()}
+	return Start{p.store.Data(), goruntime.GOOS, p.message, on, shortcut(), p.full.Load()}
 }
 
 func (p *Planner) Put(kind string, values json.RawMessage) error {
@@ -321,13 +325,16 @@ func (p *Planner) open(theme string) {
 		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
 	})
 	p.main.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if p.store.Data().Settings.Stay {
+		if p.leaveFull("close") {
+			event.Cancel()
+		} else if p.store.Data().Settings.Stay {
 			event.Cancel()
 			p.main.Hide()
 		} else if goruntime.GOOS == "darwin" {
 			p.app.Quit()
 		}
 	})
+	p.watchScreen()
 	p.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		p.fit()
 		go func() {

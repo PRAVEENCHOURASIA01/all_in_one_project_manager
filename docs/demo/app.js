@@ -1224,6 +1224,15 @@ backend.on('dropped', files => show.view === 'note' ? pages.note.link(files) : n
 backend.on('due', list => remind(list, complete));
 backend.on('open', id => { covered()?.away(true); showTask(id); });
 backend.on('quick', quickAdd);
+const fullScreen = on => document.documentElement.classList.toggle('full', on);
+fullScreen(planner.about.full);
+backend.on('full', fullScreen);
+$('#lights').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  button.blur();
+  backend.press(button.value).catch(problem);
+});
 backend.on('focus-over', () => timer.beat());
 timer.beat();
 document.addEventListener('visibilitychange', () => document.hidden || timer.beat());

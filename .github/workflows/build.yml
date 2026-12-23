@@ -42,8 +42,21 @@ jobs:
           osascript -e 'tell application "System Events" to keystroke "Buy stamps"' -e 'tell application "System Events" to key code 36'
           sleep 4
           screencapture -x mac-added.png
+          open bin/Upfront.app
+          sleep 2
+          osascript -e 'tell application "System Events" to set frontmost of process "Upfront" to true'
+          osascript -e 'tell application "System Events" to keystroke "f" using {control down, command down}'
+          sleep 4
+          screencapture -x mac-full.png
+          osascript -e 'tell application "System Events" to click at {48, 28}'
+          sleep 4
+          screencapture -x mac-minimised.png
+          small=$(osascript -e 'tell application "System Events" to tell process "Upfront" to get value of attribute "AXMinimized" of windows' || true)
+          seen=$(osascript -e 'tell application "System Events" to get visible of process "Upfront"')
+          echo "minimised: $small, visible: $seen"
           cat mac.log
           kill $app
+          [[ "$small" == *true* || "$seen" == false ]] || { echo "The yellow button did not put the window away"; exit 1; }
           grep -q 'Buy stamps' "$UPFRONT_TEST_FOLDER/upfront.json" || { echo "The task from the shortcut was not saved"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()

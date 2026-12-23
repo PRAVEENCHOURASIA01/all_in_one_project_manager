@@ -26,7 +26,7 @@ async function fill() {
   for (const note of data.notes ?? []) notes.set(note.id, { title: '', text: '', ...note, files: note.files ?? [] });
   for (const number of data.numbers ?? []) numbers.set(number.id, number);
   Object.assign(settings, { remind: 10, stay: false, hinted: false, rail: 'month', quick: true, wrapped: '', countAs: 'Studied', goal: 25, focus: { ...NOTHING } }, data.settings);
-  Object.assign(about, { system: data.system, message: data.message, autostart: data.autostart, shortcut: data.shortcut ?? '' });
+  Object.assign(about, { system: data.system, message: data.message, autostart: data.autostart, shortcut: data.shortcut ?? '', full: !!data.full });
 }
 
 const kinds = { items, notes, numbers };

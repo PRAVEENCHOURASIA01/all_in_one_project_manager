@@ -18,6 +18,7 @@ export const setName = name => ask('SetName', name);
 export const setTabs = tabs => inTurn(() => ask('SetTabs', tabs));
 export const setReminders = (minutes, stay, hinted) => inTurn(() => ask('SetReminders', minutes, stay, hinted));
 export const setChoices = choices => { const copy = structuredClone(choices); return inTurn(() => ask('SetChoices', copy)); };
+export const press = button => ask('Press', button);
 export const goBack = () => ask('GoBack');
 export const remindAgain = (id, minutes) => ask('RemindAgain', id, minutes);
 export const setAutostart = on => ask('SetAutostart', on);

@@ -51,6 +51,16 @@ h2 { font-size: 13px; font-weight: 650; color: var(--soft); }
 #top button, #upnext, #timing { --wails-draggable: no-drag; }
 #who { display: grid; align-content: center; justify-items: start; height: 46px; padding: 0 10px; border-radius: 10px; min-width: 0; line-height: 1.2; justify-self: start; max-width: 100%; transition: background .15s; }
 [data-system=darwin] #who { margin-left: 74px; max-width: calc(100% - 74px); padding: 0 8px; }
+#lights { position: fixed; left: 14px; top: 16px; z-index: 70; display: none; }
+.full #lights { display: flex; animation: here .25s ease both; }
+#lights button { display: grid; place-items: center; width: 23px; height: 24px; }
+#lights svg { width: 14px; height: 14px; border-radius: 50%; background: var(--light); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .16); stroke: rgb(0 0 0 / .62); stroke-width: 1.4; transition: transform .15s; }
+#lights path { opacity: 0; transition: opacity .12s; }
+#lights:is(:hover, :focus-within) path { opacity: 1; }
+#lights button:active svg { transform: scale(.88); }
+#lights [value=close] { --light: #ff5f57; }
+#lights [value=small] { --light: #febc2e; }
+#lights [value=full] { --light: #28c840; }
 #who:hover { background: var(--tile); }
 #who small { font-size: 11.5px; font-weight: 550; color: var(--soft); white-space: nowrap; }
 #who b { font-size: 17px; font-weight: 740; letter-spacing: -.02em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -41,7 +41,7 @@ let folder = '';
 const status = () => ({ folder, problem: '', list: [0, 1, 2].map(count => ({ path: `backup-${count}`, when: new Date(Date.now() - count * 864e5).toISOString(), items: items.length - count, notes: notes.length })) });
 
 export const load = () => Promise.resolve({ items, notes, numbers, settings: { theme: 'auto', name: 'Asha', tabs: ['n1'], backupFolder: '', welcomed: true, remind: 10, stay: false, hinted: true }, system: document.documentElement.dataset.system, message: '', autostart: false, shortcut: document.documentElement.dataset.system === 'darwin' ? 'Option+Shift+Space' : 'Ctrl+Shift+Space' });
-export const put = yes, remove = yes, setTheme = yes, setName = yes, setTabs = yes, setAutostart = yes, setReminders = yes, remindAgain = yes, setChoices = yes, goBack = yes;
+export const put = yes, remove = yes, setTheme = yes, setName = yes, setTabs = yes, setAutostart = yes, setReminders = yes, remindAgain = yes, setChoices = yes, goBack = yes, press = yes;
 export const chooseFiles = () => Promise.resolve(extra.length ? [extra.shift()] : []);
 export const findFile = () => Promise.resolve([]);
 export const missingFiles = () => Promise.resolve([]);
