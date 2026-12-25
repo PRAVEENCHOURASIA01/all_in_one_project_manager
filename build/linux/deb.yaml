@@ -8,7 +8,7 @@ maintainer: PRAVEENCHOURASIA01 <PRAVEENCHOURASIA01@users.noreply.github.com>
 description: |
   Your tasks, calendar and notes in one place.
   Free, works offline, and keeps everything on your computer.
-homepage: https://github.com/PRAVEENCHOURASIA01/all_in_one_project_manager
+homepage: https://github.com/PRAVEENCHOURASIA01/upfront
 license: MIT
 depends:
   - libgtk-4-1

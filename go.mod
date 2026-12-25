@@ -1,4 +1,4 @@
-module github.com/PRAVEENCHOURASIA01/all_in_one_project_manager
+module github.com/PRAVEENCHOURASIA01/upfront
 
 go 1.27
 

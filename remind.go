@@ -5,7 +5,7 @@ import (
 	goruntime "runtime"
 	"time"
 
-	"github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/planner"
+	"github.com/PRAVEENCHOURASIA01/upfront/planner"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )

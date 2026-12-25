@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PRAVEENCHOURASIA01/all_in_one_project_manager/planner"
+	"github.com/PRAVEENCHOURASIA01/upfront/planner"
 )
 
 const writeAfter = 1200 * time.Millisecond
